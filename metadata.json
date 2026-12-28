@@ -1,0 +1,6 @@
+{
+  "name": "ValidaReparo — Validação de Reparos em Campo",
+  "description": "Sistema responsivo para registro de encerramento de ATVs e validação de reparos concluídos por SA com galeria de evidências e controle de acesso por perfil.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
