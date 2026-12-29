@@ -16,6 +16,7 @@ interface UsersManagementViewProps {
   users: UserProfile[];
   supervisors: UserProfile[];
   orderCountsByUser: Record<string, number>;
+  isSupabaseMode?: boolean;
   onCreateUser: (input: CreateUserInput) => Promise<void>;
   onUpdateUser: (userId: string, input: UpdateUserInput) => Promise<void>;
 }
@@ -77,6 +78,7 @@ export function UsersManagementView({
   users,
   supervisors,
   orderCountsByUser,
+  isSupabaseMode = false,
   onCreateUser,
   onUpdateUser,
 }: UsersManagementViewProps) {
@@ -215,9 +217,10 @@ export function UsersManagementView({
         isAdmin && (role === 'coordinator' || role === 'supervisor') && editingUser?.role !== 'admin_lord';
 
       if (editingUser) {
+        const canEditEmail = !isSupabaseMode || isAdmin;
         await onUpdateUser(editingUser.id, {
           full_name: fullName,
-          email,
+          email: canEditEmail ? email : undefined,
           role: isAdmin && editingUser.role !== 'admin_lord' ? role : undefined,
           team_name: teamName,
           supervisor_id:
@@ -270,14 +273,14 @@ export function UsersManagementView({
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Buscar por nome, e-mail, perfil ou equipe..."
-              className="h-11 w-full rounded-lg border border-slate-300 bg-white pr-3 pl-9 text-base text-[#090D16] placeholder:text-slate-400 focus:border-[#254EDB] sm:h-10 sm:text-sm"
+              className="h-11 w-full rounded-lg border border-slate-300 bg-white pr-3 pl-9 text-base text-[#0F172A] placeholder:text-slate-400 focus:border-[#2563EB] sm:h-10 sm:text-sm"
             />
           </div>
 
           <button
             type="button"
             onClick={openCreateModal}
-            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#254EDB] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#1D3FB8] whitespace-nowrap shrink-0 sm:h-10 sm:w-auto"
+            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#2563EB] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#1D4ED8] whitespace-nowrap shrink-0 sm:h-10 sm:w-auto"
           >
             <Plus className="h-4 w-4" />
             Novo usuário
@@ -302,8 +305,8 @@ export function UsersManagementView({
                     onClick={() => setRoleFilter(tab.id)}
                     className={`min-h-[32px] rounded-md px-3 py-1 text-xs font-semibold transition-colors whitespace-nowrap ${
                       roleFilter === tab.id
-                        ? 'bg-white text-[#090D16] shadow-xs'
-                        : 'text-slate-600 hover:text-[#090D16]'
+                        ? 'bg-white text-[#0F172A] shadow-xs'
+                        : 'text-slate-600 hover:text-[#0F172A]'
                     }`}
                   >
                     {tab.label}
@@ -316,7 +319,7 @@ export function UsersManagementView({
               aria-label="Filtrar por equipe de supervisor ou coordenador"
               value={supervisorFilter}
               onChange={(e) => setSupervisorFilter(e.target.value)}
-              className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 focus:border-[#254EDB] sm:h-9 sm:w-auto sm:text-xs"
+              className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 focus:border-[#2563EB] sm:h-9 sm:w-auto sm:text-xs"
             >
               <option value="all">Todas as equipes</option>
               {supervisors.map((sup) => (
@@ -360,7 +363,7 @@ export function UsersManagementView({
                     {getInitials(user.full_name)}
                   </span>
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-[#090D16]">
+                    <p className="truncate text-sm font-semibold text-[#0F172A]">
                       {user.full_name}
                     </p>
                     <p className="truncate text-xs text-slate-500">{user.email}</p>
@@ -414,7 +417,7 @@ export function UsersManagementView({
                       onClick={() => handleToggleActive(user)}
                       className={`inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg border px-3 text-xs font-semibold ${
                         user.is_active
-                          ? 'border-slate-200 bg-white text-red-700 hover:bg-red-50'
+                          ? 'border-slate-200 bg-white text-[#C62828] hover:bg-red-50'
                           : 'border-emerald-200 bg-white text-emerald-700 hover:bg-emerald-50'
                       }`}
                     >
@@ -471,7 +474,7 @@ export function UsersManagementView({
                           {getInitials(user.full_name)}
                         </span>
                         <div className="min-w-0">
-                          <p className="truncate font-semibold text-[#090D16]">
+                          <p className="truncate font-semibold text-[#0F172A]">
                             {user.full_name}
                           </p>
                           <p className="truncate text-xs text-slate-500">{user.email}</p>
@@ -517,7 +520,7 @@ export function UsersManagementView({
                               onClick={() => handleToggleActive(user)}
                               className={`inline-flex h-8 items-center gap-1 rounded-md border px-2.5 text-xs font-medium ${
                                 user.is_active
-                                  ? 'border-slate-200 bg-white text-red-700 hover:bg-red-50'
+                                  ? 'border-slate-200 bg-white text-[#C62828] hover:bg-red-50'
                                   : 'border-emerald-200 bg-white text-emerald-700 hover:bg-emerald-50'
                               }`}
                             >
@@ -552,11 +555,11 @@ export function UsersManagementView({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#090D16]/65 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/65 p-4"
         >
           <div className="max-h-[90dvh] w-full max-w-xl overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl animate-enter">
             <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white px-5 py-4">
-              <h2 className="text-base font-bold text-[#090D16]">
+              <h2 className="text-base font-bold text-[#0F172A]">
                 {editingUser ? `Editar usuário` : 'Novo usuário'}
               </h2>
               <button
@@ -590,8 +593,8 @@ export function UsersManagementView({
                         onClick={() => handleRoleChange(option.id)}
                         className={`min-h-[38px] rounded-md px-2 text-xs font-semibold transition-colors whitespace-nowrap ${
                           role === option.id
-                            ? 'bg-white text-[#090D16] shadow-xs'
-                            : 'text-slate-600 hover:text-[#090D16]'
+                            ? 'bg-white text-[#0F172A] shadow-xs'
+                            : 'text-slate-600 hover:text-[#0F172A]'
                         }`}
                       >
                         {option.label}
@@ -613,7 +616,7 @@ export function UsersManagementView({
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     placeholder="Ex.: Mariana Soares"
-                    className="h-11 w-full rounded-lg border border-slate-300 px-3 text-base focus:border-[#254EDB] sm:h-10 sm:text-sm"
+                    className="h-11 w-full rounded-lg border border-slate-300 px-3 text-base focus:border-[#2563EB] sm:h-10 sm:text-sm"
                   />
                 </div>
 
@@ -625,11 +628,23 @@ export function UsersManagementView({
                     id="u-email"
                     type="email"
                     required
+                    disabled={isSupabaseMode && Boolean(editingUser) && !isAdmin}
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="mariana.soares@fieldops.com.br"
-                    className="h-11 w-full rounded-lg border border-slate-300 px-3 text-base focus:border-[#254EDB] sm:h-10 sm:text-sm"
+                    className={`h-11 w-full rounded-lg border px-3 text-base focus:border-[#2563EB] sm:h-10 sm:text-sm ${
+                      isSupabaseMode && editingUser && !isAdmin
+                        ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-500'
+                        : 'border-slate-300 bg-white'
+                    }`}
                   />
+                  {isSupabaseMode && editingUser && (
+                    <p className="text-[11px] text-slate-500">
+                      {isAdmin
+                        ? 'Como ADM Senhor, alterar este e-mail atualiza o login imediatamente no Supabase.'
+                        : 'Apenas o ADM Senhor pode alterar o e-mail de login após o cadastro.'}
+                    </p>
+                  )}
                 </div>
 
                 <div className="space-y-1.5 sm:col-span-2">
@@ -642,7 +657,7 @@ export function UsersManagementView({
                     value={teamName}
                     onChange={(e) => setTeamName(e.target.value)}
                     placeholder="Ex.: Equipe Belém Norte"
-                    className="h-11 w-full rounded-lg border border-slate-300 px-3 text-base focus:border-[#254EDB] sm:h-10 sm:text-sm"
+                    className="h-11 w-full rounded-lg border border-slate-300 px-3 text-base focus:border-[#2563EB] sm:h-10 sm:text-sm"
                   />
                 </div>
 
@@ -659,7 +674,7 @@ export function UsersManagementView({
                       required
                       value={supervisorId}
                       onChange={(e) => setSupervisorId(e.target.value)}
-                      className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-base focus:border-[#254EDB] sm:h-10 sm:text-sm"
+                      className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-base focus:border-[#2563EB] sm:h-10 sm:text-sm"
                     >
                       {supervisors.map((sup) => (
                         <option key={sup.id} value={sup.id}>
@@ -675,9 +690,9 @@ export function UsersManagementView({
               {showPermissionsBlock && (
                 <section className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/70 p-4">
                   <div className="flex items-start gap-2">
-                    <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#254EDB]" />
+                    <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#2563EB]" />
                     <div>
-                      <h3 className="text-sm font-semibold text-[#090D16]">
+                      <h3 className="text-sm font-semibold text-[#0F172A]">
                         Funções liberadas pelo ADM Senhor
                       </h3>
                       <p className="text-xs text-slate-500">
@@ -703,10 +718,10 @@ export function UsersManagementView({
                             checked={checked}
                             disabled={lockedByValidate}
                             onChange={() => handleTogglePermission(item.key)}
-                            className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-[#254EDB] focus:ring-[#254EDB]"
+                            className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-[#2563EB] focus:ring-[#2563EB]"
                           />
                           <div className="min-w-0 flex-1">
-                            <p className="text-xs font-semibold text-[#090D16]">
+                            <p className="text-xs font-semibold text-[#0F172A]">
                               {item.title}
                             </p>
                             <p className="mt-0.5 text-[11px] leading-snug text-slate-500">
@@ -721,7 +736,7 @@ export function UsersManagementView({
               )}
 
               {modalError && (
-                <p role="alert" className="text-xs font-medium text-red-700">
+                <p role="alert" className="text-xs font-medium text-[#C62828]">
                   {modalError}
                 </p>
               )}
@@ -737,7 +752,7 @@ export function UsersManagementView({
                 <button
                   type="submit"
                   disabled={saving}
-                  className="h-11 w-full rounded-lg bg-[#254EDB] px-5 text-sm font-semibold text-white hover:bg-[#1D3FB8] disabled:opacity-60 sm:h-10 sm:w-auto"
+                  className="h-11 w-full rounded-lg bg-[#2563EB] px-5 text-sm font-semibold text-white hover:bg-[#1D4ED8] disabled:opacity-60 sm:h-10 sm:w-auto"
                 >
                   {saving ? 'Salvando...' : editingUser ? 'Salvar alterações' : 'Cadastrar usuário'}
                 </button>

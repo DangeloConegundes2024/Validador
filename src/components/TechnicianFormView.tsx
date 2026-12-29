@@ -3,6 +3,7 @@ import {
   Camera,
   CheckCircle2,
   ImagePlus,
+  Lock,
   Send,
   Trash2,
   Upload,
@@ -48,7 +49,8 @@ export function TechnicianFormView({
   onSubmitOrder,
   onOpenSaCard,
 }: TechnicianFormViewProps) {
-  const [reporterEmail, setReporterEmail] = useState(currentUser.email);
+  const reporterName = currentUser.full_name;
+  const reporterEmail = currentUser.email.trim().toLowerCase();
   const [saNumber, setSaNumber] = useState('');
   const [gponAccess, setGponAccess] = useState('');
   const [contactFirstName, setContactFirstName] = useState('');
@@ -62,6 +64,8 @@ export function TechnicianFormView({
     1: null,
     2: null,
     3: null,
+    4: null,
+    5: null,
   });
 
   const [uploadingSlot, setUploadingSlot] = useState<EvidenceSlot | null>(null);
@@ -120,6 +124,14 @@ export function TechnicianFormView({
         storage_path: demoSampleAssets.modemInstalledA,
         file_name: 'exemplo_modem_instalado.jpg',
       },
+      4: prev[4] ?? {
+        storage_path: demoSampleAssets.modemLabelB,
+        file_name: 'exemplo_potencia_caixa.jpg',
+      },
+      5: prev[5] ?? {
+        storage_path: demoSampleAssets.modemInstalledB,
+        file_name: 'exemplo_potencia_cliente.jpg',
+      },
     }));
   };
 
@@ -133,7 +145,7 @@ export function TechnicianFormView({
     setSolutionDescription('');
     setClosingMaskId('');
     setCustomerRetained('');
-    setEvidences({ 1: null, 2: null, 3: null });
+    setEvidences({ 1: null, 2: null, 3: null, 4: null, 5: null });
     setFormError(null);
     setCreatedOrder(null);
   };
@@ -143,7 +155,7 @@ export function TechnicianFormView({
     setFormError(null);
 
     if (!isValidEmail(reporterEmail)) {
-      setFormError('1. Informe um e-mail válido.');
+      setFormError('1. O e-mail da sua conta autenticada é inválido. Contate o administrador.');
       return;
     }
     if (!isValidSaNumber(saDigits)) {
@@ -182,8 +194,14 @@ export function TechnicianFormView({
       setFormError('10. Informe se fidelizou o cliente (SIM ou NÃO).');
       return;
     }
-    if (!evidences[1] || !evidences[2] || !evidences[3]) {
-      setFormError('11–13. Anexe obrigatoriamente as 3 evidências fotográficas.');
+    if (
+      !evidences[1] ||
+      !evidences[2] ||
+      !evidences[3] ||
+      !evidences[4] ||
+      !evidences[5]
+    ) {
+      setFormError('11–15. Anexe obrigatoriamente as 5 evidências fotográficas.');
       return;
     }
 
@@ -204,6 +222,8 @@ export function TechnicianFormView({
           { slot: 1, ...evidences[1] },
           { slot: 2, ...evidences[2] },
           { slot: 3, ...evidences[3] },
+          { slot: 4, ...evidences[4] },
+          { slot: 5, ...evidences[5] },
         ],
       });
       setCreatedOrder(saved);
@@ -218,16 +238,16 @@ export function TechnicianFormView({
     return (
       <div className="mx-auto max-w-2xl rounded-xl border border-emerald-200 bg-white p-6 text-center shadow-xs sm:p-8">
         <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-700" strokeWidth={1.9} />
-        <h2 className="mt-4 text-xl font-bold text-[#090D16]">
+        <h2 className="mt-4 text-xl font-bold text-[#0F172A]">
           ATV registrada com sucesso
         </h2>
         <p className="mt-2 text-sm text-slate-600">
-          Os dados e as 3 evidências da{' '}
-          <strong className="font-mono font-semibold text-[#090D16] tabular-nums">
+          Os dados e as 5 evidências da{' '}
+          <strong className="font-mono font-semibold text-[#0F172A] tabular-nums">
             SA {createdOrder.sa_number}
           </strong>{' '}
           foram enviados para validação do supervisor com o código de máscara{' '}
-          <strong className="font-mono font-semibold text-[#090D16]">
+          <strong className="font-mono font-semibold text-[#0F172A]">
             {createdOrder.mask_code_snapshot}
           </strong>{' '}
           gravado em snapshot.
@@ -237,7 +257,7 @@ export function TechnicianFormView({
           <button
             type="button"
             onClick={() => onOpenSaCard(createdOrder.sa_number)}
-            className="h-11 w-full rounded-lg bg-[#254EDB] px-5 text-sm font-semibold text-white hover:bg-[#1D3FB8] sm:h-10 sm:w-auto"
+            className="h-11 w-full rounded-lg bg-[#2563EB] px-5 text-sm font-semibold text-white hover:bg-[#1D4ED8] sm:h-10 sm:w-auto"
           >
             Visualizar Card da SA {createdOrder.sa_number}
           </button>
@@ -258,7 +278,7 @@ export function TechnicianFormView({
       {/* Section 1: Dados da Atividade e Cliente */}
       <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
         <div className="mb-5 border-b border-slate-100 pb-3">
-          <h2 className="text-base font-semibold text-[#090D16]">
+          <h2 className="text-base font-semibold text-[#0F172A]">
             01. Identificação da Atividade e Atendimento
           </h2>
           <p className="mt-0.5 text-xs text-slate-500">
@@ -267,20 +287,55 @@ export function TechnicianFormView({
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5">
-          {/* 1. E-mail */}
-          <div className="space-y-1.5 sm:col-span-2">
-            <label htmlFor="f-email" className="block text-sm font-medium text-slate-800">
-              1. E-mail *
-            </label>
-            <input
-              id="f-email"
-              type="email"
-              required
-              value={reporterEmail}
-              onChange={(e) => setReporterEmail(e.target.value)}
-              placeholder="tecnico@fieldops.com.br"
-              className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 text-base text-[#090D16] focus:border-[#254EDB] sm:text-sm"
-            />
+          {/* 1. Identificação do responsável (somente leitura) */}
+          <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/80 p-3.5 sm:col-span-2 sm:p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0F172A]">
+                <Lock className="h-3.5 w-3.5 text-[#345578]" aria-hidden="true" />
+                1. Responsável pelo encerramento
+              </span>
+              <span className="text-[11px] font-medium text-slate-500">
+                Vinculado à sua conta · não editável
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <label
+                  htmlFor="f-reporter-name"
+                  className="block text-xs font-medium text-slate-600"
+                >
+                  Nome completo
+                </label>
+                <input
+                  id="f-reporter-name"
+                  type="text"
+                  readOnly
+                  aria-readonly="true"
+                  tabIndex={-1}
+                  value={reporterName}
+                  className="h-11 w-full cursor-not-allowed rounded-lg border border-slate-200 bg-slate-100 px-3.5 text-base font-medium text-slate-700 select-text focus:outline-none sm:text-sm"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label
+                  htmlFor="f-email"
+                  className="block text-xs font-medium text-slate-600"
+                >
+                  E-mail
+                </label>
+                <input
+                  id="f-email"
+                  type="email"
+                  readOnly
+                  aria-readonly="true"
+                  tabIndex={-1}
+                  value={reporterEmail}
+                  className="h-11 w-full cursor-not-allowed rounded-lg border border-slate-200 bg-slate-100 px-3.5 text-base font-medium text-slate-700 select-text focus:outline-none sm:text-sm"
+                />
+              </div>
+            </div>
           </div>
 
           {/* 2. SA da Atividade */}
@@ -306,7 +361,7 @@ export function TechnicianFormView({
               value={saNumber}
               onChange={(e) => setSaNumber(onlyDigits(e.target.value).slice(0, 8))}
               placeholder="Ex.: 84521094"
-              className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 font-mono text-base font-medium tracking-wider text-[#090D16] tabular-nums placeholder:font-sans placeholder:text-sm placeholder:tracking-normal focus:border-[#254EDB]"
+              className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 font-mono text-base font-medium tracking-wider text-[#0F172A] tabular-nums placeholder:font-sans placeholder:text-sm placeholder:tracking-normal focus:border-[#2563EB]"
             />
           </div>
 
@@ -321,7 +376,7 @@ export function TechnicianFormView({
                   isValidGponAccess(gponAccess)
                     ? 'font-semibold text-emerald-700'
                     : gponAccess.length === 9
-                      ? 'font-semibold text-red-700'
+                      ? 'font-semibold text-[#C62828]'
                       : 'text-slate-500'
                 }`}
               >
@@ -343,7 +398,7 @@ export function TechnicianFormView({
               value={gponAccess}
               onChange={(e) => setGponAccess(sanitizeGponAccess(e.target.value))}
               placeholder="A0003GO3P ou 4-VX9U5P9"
-              className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 font-mono text-base uppercase tracking-wider text-[#090D16] placeholder:font-sans placeholder:text-sm placeholder:normal-case placeholder:tracking-normal focus:border-[#254EDB]"
+              className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 font-mono text-base uppercase tracking-wider text-[#0F172A] placeholder:font-sans placeholder:text-sm placeholder:normal-case placeholder:tracking-normal focus:border-[#2563EB]"
             />
             <p className="text-[11px] text-slate-500">
               Formatos aceitos:{' '}
@@ -365,7 +420,7 @@ export function TechnicianFormView({
               value={contactFirstName}
               onChange={(e) => setContactFirstName(e.target.value)}
               placeholder="Ex.: Ana"
-              className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 text-base text-[#090D16] focus:border-[#254EDB] sm:text-sm"
+              className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 text-base text-[#0F172A] focus:border-[#2563EB] sm:text-sm"
             />
           </div>
 
@@ -382,7 +437,7 @@ export function TechnicianFormView({
               value={contactLastName}
               onChange={(e) => setContactLastName(e.target.value)}
               placeholder="Ex.: Monteiro"
-              className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 text-base text-[#090D16] focus:border-[#254EDB] sm:text-sm"
+              className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 text-base text-[#0F172A] focus:border-[#2563EB] sm:text-sm"
             />
           </div>
 
@@ -406,7 +461,7 @@ export function TechnicianFormView({
               value={contactPhone}
               onChange={(e) => setContactPhone(onlyDigits(e.target.value).slice(0, 11))}
               placeholder="91999887766"
-              className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 font-mono text-base text-[#090D16] tabular-nums placeholder:font-sans focus:border-[#254EDB] sm:text-sm"
+              className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 font-mono text-base text-[#0F172A] tabular-nums placeholder:font-sans focus:border-[#2563EB] sm:text-sm"
             />
           </div>
         </div>
@@ -415,7 +470,7 @@ export function TechnicianFormView({
       {/* Section 2: Diagnóstico, Solução e Encerramento */}
       <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
         <div className="mb-5 border-b border-slate-100 pb-3">
-          <h2 className="text-base font-semibold text-[#090D16]">
+          <h2 className="text-base font-semibold text-[#0F172A]">
             02. Relato Técnico e Máscara de Encerramento
           </h2>
           <p className="mt-0.5 text-xs text-slate-500">
@@ -436,7 +491,7 @@ export function TechnicianFormView({
               value={reportedIssue}
               onChange={(e) => setReportedIssue(e.target.value)}
               placeholder="Descreva o motivo inicial relatado pelo cliente no chamado."
-              className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-base text-[#090D16] focus:border-[#254EDB] sm:text-sm"
+              className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-base text-[#0F172A] focus:border-[#2563EB] sm:text-sm"
             />
           </div>
 
@@ -452,7 +507,7 @@ export function TechnicianFormView({
               value={solutionDescription}
               onChange={(e) => setSolutionDescription(e.target.value)}
               placeholder="Descreva o reparo técnico executado, medições ópticas e testes realizados."
-              className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-base text-[#090D16] focus:border-[#254EDB] sm:text-sm"
+              className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-base text-[#0F172A] focus:border-[#2563EB] sm:text-sm"
             />
           </div>
 
@@ -467,7 +522,7 @@ export function TechnicianFormView({
                 required
                 value={closingMaskId}
                 onChange={(e) => setClosingMaskId(e.target.value)}
-                className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-base text-[#090D16] focus:border-[#254EDB] sm:text-sm"
+                className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-base text-[#0F172A] focus:border-[#2563EB] sm:text-sm"
               >
                 <option value="">Selecione uma máscara ativa...</option>
                 {activeMasks.map((mask) => (
@@ -494,8 +549,8 @@ export function TechnicianFormView({
                       aria-pressed={selected}
                       className={`rounded-md text-sm font-semibold transition-colors ${
                         selected
-                          ? 'bg-white text-[#090D16] shadow-xs'
-                          : 'text-slate-600 hover:text-[#090D16]'
+                          ? 'bg-white text-[#0F172A] shadow-xs'
+                          : 'text-slate-600 hover:text-[#0F172A]'
                       }`}
                     >
                       {option}
@@ -508,12 +563,12 @@ export function TechnicianFormView({
         </div>
       </section>
 
-      {/* Section 3: 3 Mandatory Evidences */}
+      {/* Section 3: 5 Mandatory Evidences */}
       <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
         <div className="mb-5 flex flex-col gap-3 border-b border-slate-100 pb-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h2 className="text-base font-semibold text-[#090D16]">
-              03. Evidências Fotográficas Obrigatórias (3 fotos)
+            <h2 className="text-base font-semibold text-[#0F172A]">
+              03. Evidências Fotográficas Obrigatórias (5 fotos)
             </h2>
             <p className="mt-0.5 text-xs text-slate-500">
               Aceita captura direta pela câmera no celular ou seleção de arquivos de imagem.
@@ -543,7 +598,7 @@ export function TechnicianFormView({
                 className="flex flex-col justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50/50 p-3.5"
               >
                 <div className="space-y-1">
-                  <h3 className="text-sm font-semibold text-[#090D16]">
+                  <h3 className="text-sm font-semibold text-[#0F172A]">
                     {fieldNumber}. Evidência {req.slot} — {req.shortLabel} *
                   </h3>
                   <p className="text-xs leading-snug text-slate-500">{req.description}</p>
@@ -568,7 +623,7 @@ export function TechnicianFormView({
                           setEvidences((prev) => ({ ...prev, [req.slot]: null }))
                         }
                         aria-label={`Remover Evidência ${req.slot}`}
-                        className="inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded px-2 py-1 text-xs font-medium text-red-700 hover:bg-red-50"
+                        className="inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded px-2 py-1 text-xs font-medium text-[#C62828] hover:bg-red-50"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                         Trocar
@@ -576,7 +631,7 @@ export function TechnicianFormView({
                     </div>
                   </div>
                 ) : (
-                  <label className="flex aspect-[4/3] cursor-pointer flex-col items-center justify-center gap-2 rounded-md border border-dashed border-slate-300 bg-white px-4 text-center transition-colors hover:border-[#254EDB] hover:bg-blue-50/30">
+                  <label className="flex aspect-[4/3] cursor-pointer flex-col items-center justify-center gap-2 rounded-md border border-dashed border-slate-300 bg-white px-4 text-center transition-colors hover:border-[#2563EB] hover:bg-blue-50/30">
                     <input
                       type="file"
                       accept="image/*"
@@ -586,7 +641,7 @@ export function TechnicianFormView({
                       onChange={(e) => handleFileSelected(req.slot, e)}
                     />
                     {isUploading ? (
-                      <span className="text-xs font-medium text-[#254EDB]">
+                      <span className="text-xs font-medium text-[#2563EB]">
                         Processando imagem...
                       </span>
                     ) : (
@@ -613,12 +668,12 @@ export function TechnicianFormView({
       <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
         <div className="min-w-0 flex-1">
           {formError ? (
-            <p role="alert" className="text-sm font-semibold text-red-700">
+            <p role="alert" className="text-sm font-semibold text-[#C62828]">
               {formError}
             </p>
           ) : (
             <p className="text-xs text-slate-500">
-              Confira se os 13 campos estão preenchidos e as 3 fotos estão nítidas antes de enviar.
+              Confira se os 15 campos estão preenchidos e as 5 fotos estão nítidas antes de enviar.
             </p>
           )}
         </div>
@@ -626,7 +681,7 @@ export function TechnicianFormView({
         <button
           type="submit"
           disabled={submitting || uploadingSlot !== null}
-          className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#254EDB] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#1D3FB8] disabled:opacity-60 whitespace-nowrap shrink-0 sm:w-auto"
+          className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#2563EB] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#1D4ED8] disabled:opacity-60 whitespace-nowrap shrink-0 sm:w-auto"
         >
           <Send className="h-4 w-4" />
           {submitting ? 'Enviando ATV...' : 'Enviar ATV para validação'}

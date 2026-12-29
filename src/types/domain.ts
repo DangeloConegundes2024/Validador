@@ -2,7 +2,7 @@ export type UserRole = 'admin_lord' | 'coordinator' | 'supervisor' | 'technician
 
 export type ValidationStatus = 'pending' | 'approved' | 'rejected';
 
-export type EvidenceSlot = 1 | 2 | 3;
+export type EvidenceSlot = 1 | 2 | 3 | 4 | 5;
 
 export type CustomerRetained = 'SIM' | 'NÃO';
 
@@ -234,6 +234,18 @@ export const EVIDENCE_REQUIREMENTS: EvidenceRequirement[] = [
     title: 'Evidência 3 — Modem instalado e acabamento',
     shortLabel: 'Modem instalado',
     description: 'Foto do modem instalado e acabamento interno com geolocalização e data/hora.',
+  },
+  {
+    slot: 4,
+    title: 'Evidência 4 — Potência da caixa',
+    shortLabel: 'Potência da caixa',
+    description: 'Imagem da potência da caixa, geolocalização e data/hora.',
+  },
+  {
+    slot: 5,
+    title: 'Evidência 5 — Potência do cliente',
+    shortLabel: 'Potência do cliente',
+    description: 'Imagem da potência do cliente, geolocalização e data/hora.',
   },
 ];
 

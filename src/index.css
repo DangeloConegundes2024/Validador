@@ -3,24 +3,36 @@
 @theme {
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-  --color-origin-ink: #090d16;
-  --color-origin-surface: #0f1623;
-  --color-origin-canvas: #f5f6f8;
-  --color-origin-accent: #254edb;
-  --color-origin-accent-hover: #1d3fb8;
+  --color-digital-red: #e53935;
+  --color-acutis-red: #c62828;
+  --color-tech-blue: #2563eb;
+  --color-tech-blue-hover: #1d4ed8;
+  --color-deep-blue: #0f172a;
+  --color-navy: #172b45;
+  --color-navy-deep: #12233a;
+  --color-jeans-blue: #345578;
+  --color-gold: #d4af37;
+  --color-digital-white: #f8fafc;
+  --color-modern-gray: #64748b;
+  --color-origin-ink: #0f172a;
+  --color-origin-surface: #172b45;
+  --color-origin-canvas: #f8fafc;
+  --color-origin-accent: #2563eb;
+  --color-origin-accent-hover: #1d4ed8;
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
-    background-color: #f5f6f8;
-    color: #090d16;
+    background-color: #f8fafc;
+    color: #0f172a;
     -webkit-text-size-adjust: 100%;
   }
 
   body {
     overflow-x: hidden;
     min-height: 100dvh;
+    background-color: #f8fafc;
   }
 
   button,
@@ -29,7 +41,7 @@
   select,
   textarea {
     &:focus-visible {
-      outline: 2px solid #254edb;
+      outline: 2px solid #2563eb;
       outline-offset: 2px;
     }
   }
@@ -41,7 +53,7 @@
 
 .origin-grid-bg {
   background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(to right, rgba(212, 175, 55, 0.055) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
   background-size: 36px 36px;
 }

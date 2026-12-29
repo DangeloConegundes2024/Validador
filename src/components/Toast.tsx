@@ -31,7 +31,7 @@ export function Toast({ toast, onDismiss }: ToastProps) {
       {isSuccess ? (
         <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" strokeWidth={2} />
       ) : (
-        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" strokeWidth={2} />
+        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#C62828]" strokeWidth={2} />
       )}
       <p className="flex-1 leading-snug font-medium">{toast.message}</p>
       <button

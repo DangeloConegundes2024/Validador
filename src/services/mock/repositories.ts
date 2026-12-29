@@ -171,6 +171,18 @@ export const mockAuthService: AuthRepository = {
     resetCodes.delete(normalized);
   },
 
+  onPasswordRecovery(): () => void {
+    return () => {};
+  },
+
+  async updatePasswordFromRecovery(): Promise<void> {
+    throw new DomainError('Fluxo de link disponível apenas com Supabase.');
+  },
+
+  consumeRecoveryUrlError(): string | null {
+    return null;
+  },
+
   async switchProfile(userId: string): Promise<UserProfile> {
     const db = readDatabase();
     const user = db.users.find((u) => u.id === userId);
@@ -654,7 +666,7 @@ export const mockServiceOrdersService: ServiceOrdersRepository = {
 
     const saDigits = onlyDigits(input.sa_number);
     const phoneDigits = onlyDigits(input.contact_phone);
-    const reporterEmail = input.reporter_email.trim().toLowerCase();
+    const reporterEmail = current.email.trim().toLowerCase();
     const gponAccess = sanitizeGponAccess(input.gpon_access);
     const firstName = input.contact_first_name.trim();
     const lastName = input.contact_last_name.trim();
@@ -696,8 +708,11 @@ export const mockServiceOrdersService: ServiceOrdersRepository = {
     }
 
     const slots = new Set(input.evidences.map((e) => e.slot));
-    if (slots.size !== 3 || !slots.has(1) || !slots.has(2) || !slots.has(3)) {
-      throw new DomainError('Anexe as 3 evidências fotográficas obrigatórias.');
+    const missingRequired = EVIDENCE_REQUIREMENTS.some((req) => !slots.has(req.slot));
+    if (slots.size !== EVIDENCE_REQUIREMENTS.length || missingRequired) {
+      throw new DomainError(
+        `Anexe as ${EVIDENCE_REQUIREMENTS.length} evidências fotográficas obrigatórias.`,
+      );
     }
     for (const ev of input.evidences) {
       if (!ev.storage_path) {
@@ -741,11 +756,10 @@ export const mockServiceOrdersService: ServiceOrdersRepository = {
       validated_by_name: null,
       validated_at: null,
       created_at: timestamp,
-      evidences: [1, 2, 3].map((slotNumber) => {
-        const req = EVIDENCE_REQUIREMENTS.find((r) => r.slot === slotNumber)!;
-        const uploaded = input.evidences.find((e) => e.slot === slotNumber)!;
+      evidences: EVIDENCE_REQUIREMENTS.map((req) => {
+        const uploaded = input.evidences.find((e) => e.slot === req.slot)!;
         return {
-          id: `${orderId}_ev_${slotNumber}`,
+          id: `${orderId}_ev_${req.slot}`,
           service_order_id: orderId,
           slot: req.slot,
           title: req.title,

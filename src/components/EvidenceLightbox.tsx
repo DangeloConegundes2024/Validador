@@ -57,7 +57,7 @@ export function EvidenceLightbox({
       role="dialog"
       aria-modal="true"
       aria-label={`Visualizador de evidências da SA ${saNumber}`}
-      className="fixed inset-0 z-50 flex flex-col bg-[#090D16]/96 text-white"
+      className="fixed inset-0 z-50 flex flex-col bg-[#0F172A]/96 text-white"
     >
       {/* Top Bar */}
       <div className="flex items-center justify-between gap-2 border-b border-white/10 px-3 py-3 sm:gap-4 sm:px-6">
@@ -130,7 +130,7 @@ export function EvidenceLightbox({
           type="button"
           onClick={handlePrev}
           aria-label="Evidência anterior"
-          className="hidden sm:inline-flex fixed left-5 top-1/2 z-10 h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-[#090D16]/85 text-white transition-colors hover:bg-slate-800"
+          className="hidden sm:inline-flex fixed left-5 top-1/2 z-10 h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-[#0F172A]/85 text-white transition-colors hover:bg-slate-800"
         >
           <ChevronLeft className="h-5 w-5" />
         </button>
@@ -139,7 +139,7 @@ export function EvidenceLightbox({
           type="button"
           onClick={handleNext}
           aria-label="Próxima evidência"
-          className="hidden sm:inline-flex fixed right-5 top-1/2 z-10 h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-[#090D16]/85 text-white transition-colors hover:bg-slate-800"
+          className="hidden sm:inline-flex fixed right-5 top-1/2 z-10 h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-[#0F172A]/85 text-white transition-colors hover:bg-slate-800"
         >
           <ChevronRight className="h-5 w-5" />
         </button>

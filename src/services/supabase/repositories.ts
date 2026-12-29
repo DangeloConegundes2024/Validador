@@ -168,6 +168,9 @@ function normalizeOrder(row: RawOrderRow): ServiceOrder {
 
 export const supabaseAuthService: AuthRepository = {
   async getCurrentUser(): Promise<UserProfile | null> {
+    if (window.location.hash.includes('type=recovery')) {
+      return null;
+    }
     const client = requireClient();
     const {
       data: { session },
@@ -246,7 +249,21 @@ export const supabaseAuthService: AuthRepository = {
       redirectTo: window.location.origin,
     });
     if (error) {
-      throw new DomainError('Não foi possível enviar o e-mail de recuperação.');
+      const msg = error.message?.toLowerCase() ?? '';
+      if (
+        error.status === 429 ||
+        error.code === 'over_email_send_rate_limit' ||
+        msg.includes('rate limit')
+      ) {
+        throw new DomainError(
+          'Limite temporário de envio de e-mails do Supabase atingido (plano gratuito envia poucos e-mails por hora). Aguarde alguns minutos e tente novamente.',
+        );
+      }
+      throw new DomainError(
+        error.message
+          ? `Não foi possível enviar o e-mail de recuperação: ${error.message}`
+          : 'Não foi possível enviar o e-mail de recuperação.',
+      );
     }
 
     return { maskedEmail: maskEmail(normalized), demoCode: '' };
@@ -276,6 +293,57 @@ export const supabaseAuthService: AuthRepository = {
     if (updateError) {
       throw new DomainError('Não foi possível atualizar a senha.');
     }
+
+    await client.auth.signOut();
+  },
+
+  onPasswordRecovery(callback: () => void): () => void {
+    const client = requireClient();
+    if (window.location.hash.includes('type=recovery')) {
+      callback();
+    }
+    const {
+      data: { subscription },
+    } = client.auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        callback();
+      }
+    });
+    return () => {
+      subscription.unsubscribe();
+    };
+  },
+
+  async updatePasswordFromRecovery(newPassword: string): Promise<void> {
+    const client = requireClient();
+    if (newPassword.length < 6) {
+      throw new DomainError('A nova senha deve ter pelo menos 6 caracteres.');
+    }
+
+    const { error } = await client.auth.updateUser({ password: newPassword });
+    if (error) {
+      throw new DomainError(
+        'Não foi possível atualizar a senha. O link pode ter expirado — solicite um novo.',
+      );
+    }
+
+    window.history.replaceState({}, document.title, window.location.pathname);
+    await client.auth.signOut();
+  },
+
+  consumeRecoveryUrlError(): string | null {
+    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    const searchParams = new URLSearchParams(window.location.search);
+    const errorCode = hashParams.get('error_code') ?? searchParams.get('error_code');
+    const errorParam = hashParams.get('error') ?? searchParams.get('error');
+
+    if (!errorCode && !errorParam) return null;
+
+    window.history.replaceState({}, document.title, window.location.pathname);
+    if (errorCode === 'otp_expired') {
+      return 'O link de recuperação expirou ou já foi utilizado. Solicite um novo link abaixo.';
+    }
+    return 'Não foi possível validar o link de recuperação. Solicite um novo link abaixo.';
   },
 
   async switchProfile(): Promise<UserProfile> {
@@ -336,6 +404,19 @@ export const supabaseUsersService: UsersRepository = {
       throw new DomainError('Informe nome completo e e-mail válido.');
     }
 
+    // Evita enviar e-mail de cadastro quando o endereço já existe na tabela profiles
+    const { data: existingProfile } = await client
+      .from('profiles')
+      .select('id, full_name, is_active')
+      .eq('email', email)
+      .maybeSingle();
+
+    if (existingProfile) {
+      throw new DomainError(
+        `O e-mail ${email} já está cadastrado para ${existingProfile.full_name}${existingProfile.is_active ? '' : ' (inativo)'}. Use outro e-mail.`,
+      );
+    }
+
     const ephemeral = createEphemeralAuthClient();
     const tempPassword = `${crypto.randomUUID().slice(0, 12)}Aa1!`;
 
@@ -348,8 +429,20 @@ export const supabaseUsersService: UsersRepository = {
     });
 
     if (signUpError || !signUpData.user) {
+      if (signUpError?.message?.toLowerCase().includes('already registered')) {
+        throw new DomainError(
+          `O e-mail ${email} já está cadastrado no sistema de autenticação. Use outro e-mail.`,
+        );
+      }
       throw new DomainError(
         signUpError?.message || 'Não foi possível criar as credenciais no Supabase Auth.',
+      );
+    }
+
+    // Supabase retorna identities vazio quando o e-mail já existe (proteção contra enumeração)
+    if (Array.isArray(signUpData.user.identities) && signUpData.user.identities.length === 0) {
+      throw new DomainError(
+        `O e-mail ${email} já está cadastrado no sistema de autenticação. Use outro e-mail.`,
       );
     }
 
@@ -377,7 +470,21 @@ export const supabaseUsersService: UsersRepository = {
       .single();
 
     if (profileError || !profile) {
-      throw new DomainError('Não foi possível salvar o perfil do usuário.');
+      if (profileError?.code === '23505') {
+        throw new DomainError(
+          `O e-mail ${email} já está vinculado a outro perfil. Use um e-mail diferente.`,
+        );
+      }
+      if (profileError?.code === '42501') {
+        throw new DomainError(
+          'Permissão negada pela política de segurança (RLS) ao salvar o perfil.',
+        );
+      }
+      throw new DomainError(
+        profileError?.message
+          ? `Não foi possível salvar o perfil do usuário: ${profileError.message}`
+          : 'Não foi possível salvar o perfil do usuário.',
+      );
     }
 
     return profile as UserProfile;
@@ -391,8 +498,51 @@ export const supabaseUsersService: UsersRepository = {
     const client = requireClient();
     const payload: Record<string, unknown> = {};
 
+    const { data: currentRow, error: currentError } = await client
+      .from('profiles')
+      .select('role, email')
+      .eq('id', userId)
+      .maybeSingle();
+
+    if (currentError || !currentRow) {
+      throw new DomainError('Usuário não encontrado.');
+    }
+
+    let emailChanged = false;
     if (input.full_name !== undefined) payload.full_name = input.full_name.trim();
-    if (input.email !== undefined) payload.email = input.email.trim().toLowerCase();
+    if (input.email !== undefined) {
+      const normalizedEmail = input.email.trim().toLowerCase();
+      if (normalizedEmail !== String(currentRow.email).toLowerCase()) {
+        if (actor.role !== 'admin_lord') {
+          throw new DomainError(
+            'Apenas o ADM Senhor pode alterar o e-mail de login de usuários.',
+          );
+        }
+        if (!isValidEmail(normalizedEmail)) {
+          throw new DomainError('Informe um e-mail válido.');
+        }
+
+        const { error: rpcError } = await client.rpc('admin_update_user_email', {
+          target_user_id: userId,
+          new_email: normalizedEmail,
+        });
+
+        if (rpcError) {
+          if (
+            rpcError.code === 'PGRST202' ||
+            rpcError.message.toLowerCase().includes('admin_update_user_email')
+          ) {
+            throw new DomainError(
+              'A função SQL admin_update_user_email ainda não foi criada no Supabase. Execute o script atualizado no Editor SQL.',
+            );
+          }
+          throw new DomainError(
+            rpcError.message || 'Não foi possível atualizar o e-mail no Supabase Auth.',
+          );
+        }
+        emailChanged = true;
+      }
+    }
     if (input.team_name !== undefined) payload.team_name = input.team_name.trim();
     if (input.is_active !== undefined) payload.is_active = input.is_active;
 
@@ -408,30 +558,41 @@ export const supabaseUsersService: UsersRepository = {
     }
 
     if (actor.role === 'admin_lord' && input.permissions) {
-      let targetRole: UserRole | undefined = input.role;
-      if (!targetRole) {
-        const { data: currentRow } = await client
-          .from('profiles')
-          .select('role')
-          .eq('id', userId)
-          .maybeSingle();
-        targetRole = (currentRow?.role as UserRole | undefined) ?? 'supervisor';
-      }
+      const targetRole = input.role ?? (currentRow.role as UserRole | undefined) ?? 'supervisor';
       payload.permissions = sanitizePermissions(targetRole, input.permissions);
     }
 
-    const { data, error } = await client
-      .from('profiles')
-      .update(payload)
-      .eq('id', userId)
-      .select('*')
-      .single();
+    let updated: unknown;
+    if (Object.keys(payload).length > 0) {
+      const { data, error } = await client
+        .from('profiles')
+        .update(payload)
+        .eq('id', userId)
+        .select('*')
+        .single();
 
-    if (error || !data) {
-      throw new DomainError('Não foi possível atualizar o usuário.');
+      if (error || !data) {
+        throw new DomainError('Não foi possível atualizar o usuário.');
+      }
+      updated = data;
+    } else {
+      const { data, error } = await client
+        .from('profiles')
+        .select('*')
+        .eq('id', userId)
+        .single();
+
+      if (error || !data) {
+        throw new DomainError('Não foi possível recarregar o perfil atualizado.');
+      }
+      updated = data;
     }
 
-    return data as UserProfile;
+    if (emailChanged && userId === actor.id) {
+      await client.auth.refreshSession().catch(() => {});
+    }
+
+    return updated as UserProfile;
   },
 
   async countOrdersByUser(_actor: UserProfile, userId: string): Promise<number> {
@@ -669,7 +830,7 @@ export const supabaseServiceOrdersService: ServiceOrdersRepository = {
       .from('service_orders')
       .insert({
         sa_number: saDigits,
-        reporter_email: input.reporter_email.trim().toLowerCase(),
+        reporter_email: actor.email.trim().toLowerCase(),
         gpon_access: gponAccess,
         contact_first_name: firstName,
         contact_last_name: lastName,
@@ -694,7 +855,7 @@ export const supabaseServiceOrdersService: ServiceOrdersRepository = {
       throw new DomainError('Não foi possível salvar a ATV no banco de dados.');
     }
 
-    // Upload das 3 fotos para o bucket privado "atv-photos"
+    // Upload das 5 fotos para o bucket privado "atv-photos"
     const evidenceRows = [];
     for (const req of EVIDENCE_REQUIREMENTS) {
       const uploaded = input.evidences.find((e) => e.slot === req.slot);

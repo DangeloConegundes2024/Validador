@@ -131,7 +131,7 @@ export function MasksCatalogView({
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Buscar por código (ex.: 42075) ou motivo..."
-              className="h-11 w-full rounded-lg border border-slate-300 bg-white pr-3 pl-9 text-base text-[#090D16] placeholder:text-slate-400 focus:border-[#254EDB] sm:h-10 sm:text-sm"
+              className="h-11 w-full rounded-lg border border-slate-300 bg-white pr-3 pl-9 text-base text-[#0F172A] placeholder:text-slate-400 focus:border-[#2563EB] sm:h-10 sm:text-sm"
             />
           </div>
 
@@ -158,8 +158,8 @@ export function MasksCatalogView({
                       onClick={() => setActiveFilter(tab.id)}
                       className={`min-h-[32px] rounded-md px-3 py-1 text-xs font-semibold transition-colors whitespace-nowrap ${
                         activeFilter === tab.id
-                          ? 'bg-white text-[#090D16] shadow-xs'
-                          : 'text-slate-600 hover:text-[#090D16]'
+                          ? 'bg-white text-[#0F172A] shadow-xs'
+                          : 'text-slate-600 hover:text-[#0F172A]'
                       }`}
                     >
                       {tab.label}
@@ -173,7 +173,7 @@ export function MasksCatalogView({
               <button
                 type="button"
                 onClick={openCreateModal}
-                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#254EDB] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#1D3FB8] whitespace-nowrap sm:h-10 sm:w-auto"
+                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#2563EB] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#1D4ED8] whitespace-nowrap sm:h-10 sm:w-auto"
               >
                 <Plus className="h-4 w-4" />
                 Nova máscara
@@ -205,7 +205,7 @@ export function MasksCatalogView({
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="flex flex-wrap items-baseline gap-2">
-                  <span className="font-mono text-sm font-bold text-[#254EDB] tabular-nums">
+                  <span className="font-mono text-sm font-bold text-[#2563EB] tabular-nums">
                     {mask.code}
                   </span>
                   {mask.legacy_ref && (
@@ -230,7 +230,7 @@ export function MasksCatalogView({
               </div>
 
               <div className="space-y-0.5">
-                <p className="text-sm font-semibold text-[#090D16]">{mask.reason}</p>
+                <p className="text-sm font-semibold text-[#0F172A]">{mask.reason}</p>
                 <p className="text-xs leading-snug text-slate-600">{mask.full_label}</p>
               </div>
 
@@ -275,7 +275,7 @@ export function MasksCatalogView({
                       aria-label={mask.is_active ? 'Inativar máscara' : 'Ativar máscara'}
                       className={`inline-flex h-9 w-9 items-center justify-center rounded-md border ${
                         mask.is_active
-                          ? 'border-slate-200 bg-white text-red-700 hover:bg-red-50'
+                          ? 'border-slate-200 bg-white text-[#C62828] hover:bg-red-50'
                           : 'border-emerald-200 bg-white text-emerald-700 hover:bg-emerald-50'
                       }`}
                     >
@@ -326,7 +326,7 @@ export function MasksCatalogView({
                       {mask.sort_order}
                     </td>
                     <td className="px-4 py-3">
-                      <p className="font-mono text-sm font-semibold text-[#254EDB] tabular-nums">
+                      <p className="font-mono text-sm font-semibold text-[#2563EB] tabular-nums">
                         {mask.code}
                       </p>
                       {mask.legacy_ref && (
@@ -336,7 +336,7 @@ export function MasksCatalogView({
                       )}
                     </td>
                     <td className="px-4 py-3">
-                      <p className="font-semibold text-[#090D16]">{mask.reason}</p>
+                      <p className="font-semibold text-[#0F172A]">{mask.reason}</p>
                       <p className="mt-0.5 text-xs text-slate-600">{mask.full_label}</p>
                     </td>
                     <td className="px-4 py-3 text-right font-mono text-xs font-semibold text-slate-700 tabular-nums">
@@ -386,7 +386,7 @@ export function MasksCatalogView({
                             aria-label={mask.is_active ? 'Inativar máscara' : 'Ativar máscara'}
                             className={`inline-flex h-8 w-8 items-center justify-center rounded-md border ${
                               mask.is_active
-                                ? 'border-slate-200 bg-white text-red-700 hover:bg-red-50'
+                                ? 'border-slate-200 bg-white text-[#C62828] hover:bg-red-50'
                                 : 'border-emerald-200 bg-white text-emerald-700 hover:bg-emerald-50'
                             }`}
                           >
@@ -419,11 +419,11 @@ export function MasksCatalogView({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#090D16]/65 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/65 p-4"
         >
           <div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl animate-enter">
             <div className="sticky top-0 flex items-center justify-between border-b border-slate-200 bg-white px-5 py-4">
-              <h2 className="text-base font-bold text-[#090D16]">
+              <h2 className="text-base font-bold text-[#0F172A]">
                 {editingMask
                   ? `Editar máscara ${editingMask.code}`
                   : 'Nova máscara de encerramento'}
@@ -451,7 +451,7 @@ export function MasksCatalogView({
                     value={code}
                     onChange={(e) => setCode(e.target.value.toUpperCase())}
                     placeholder="Ex.: 428A9"
-                    className="h-11 w-full rounded-lg border border-slate-300 px-3 font-mono text-base uppercase focus:border-[#254EDB] sm:h-10 sm:text-sm"
+                    className="h-11 w-full rounded-lg border border-slate-300 px-3 font-mono text-base uppercase focus:border-[#2563EB] sm:h-10 sm:text-sm"
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -464,7 +464,7 @@ export function MasksCatalogView({
                     value={legacyRef}
                     onChange={(e) => setLegacyRef(e.target.value)}
                     placeholder="Ex.: COD-13 (opcional)"
-                    className="h-11 w-full rounded-lg border border-slate-300 px-3 font-mono text-base focus:border-[#254EDB] sm:h-10 sm:text-sm"
+                    className="h-11 w-full rounded-lg border border-slate-300 px-3 font-mono text-base focus:border-[#2563EB] sm:h-10 sm:text-sm"
                   />
                 </div>
               </div>
@@ -480,7 +480,7 @@ export function MasksCatalogView({
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                   placeholder="Ex.: Troca de divisor óptico interno"
-                  className="h-11 w-full rounded-lg border border-slate-300 px-3 text-base focus:border-[#254EDB] sm:h-10 sm:text-sm"
+                  className="h-11 w-full rounded-lg border border-slate-300 px-3 text-base focus:border-[#2563EB] sm:h-10 sm:text-sm"
                 />
               </div>
 
@@ -495,7 +495,7 @@ export function MasksCatalogView({
                   value={fullLabel}
                   onChange={(e) => setFullLabel(e.target.value)}
                   placeholder="Ex.: 428A9 — Substituição de divisor óptico e validação final"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-base focus:border-[#254EDB] sm:text-sm"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-base focus:border-[#2563EB] sm:text-sm"
                 />
               </div>
 
@@ -504,13 +504,13 @@ export function MasksCatalogView({
                   type="checkbox"
                   checked={isActive}
                   onChange={(e) => setIsActive(e.target.checked)}
-                  className="h-4 w-4 rounded border-slate-300 text-[#254EDB] focus:ring-[#254EDB]"
+                  className="h-4 w-4 rounded border-slate-300 text-[#2563EB] focus:ring-[#2563EB]"
                 />
                 <span>Máscara ativa (visível no formulário dos técnicos)</span>
               </label>
 
               {modalError && (
-                <p role="alert" className="text-xs font-medium text-red-700">
+                <p role="alert" className="text-xs font-medium text-[#C62828]">
                   {modalError}
                 </p>
               )}
@@ -526,7 +526,7 @@ export function MasksCatalogView({
                 <button
                   type="submit"
                   disabled={saving}
-                  className="h-11 w-full rounded-lg bg-[#254EDB] px-5 text-sm font-semibold text-white hover:bg-[#1D3FB8] disabled:opacity-60 sm:h-10 sm:w-auto"
+                  className="h-11 w-full rounded-lg bg-[#2563EB] px-5 text-sm font-semibold text-white hover:bg-[#1D4ED8] disabled:opacity-60 sm:h-10 sm:w-auto"
                 >
                   {saving ? 'Salvando...' : 'Salvar máscara'}
                 </button>

@@ -15,13 +15,21 @@ import {
 import { UserProfile } from '../types/domain';
 import { getInitials, getRoleLabel, getRoleShortLabel } from '../utils/formatters';
 import { EvidenceImage } from './EvidenceImage';
-import { OriginStudioBadge, OriginStudioMark } from './OriginStudioMark';
+import { OriginStudioBadge, OriginStudioMark, ValidadorMark } from './OriginStudioMark';
 
-type AuthMode = 'login' | 'forgot' | 'reset' | 'reset_done';
+export type AuthMode =
+  | 'login'
+  | 'forgot'
+  | 'reset_sent'
+  | 'reset'
+  | 'recovery_password'
+  | 'reset_done';
 
 interface LoginViewProps {
   quickUsers: UserProfile[];
   isSupabaseMode?: boolean;
+  initialMode?: AuthMode;
+  initialError?: string | null;
   onSignInCredentials: (email: string, password: string) => Promise<void>;
   onRequestPasswordReset: (
     email: string,
@@ -31,6 +39,7 @@ interface LoginViewProps {
     code: string,
     newPassword: string,
   ) => Promise<void>;
+  onUpdateRecoveryPassword?: (newPassword: string) => Promise<void>;
   onQuickSelect: (userId: string) => Promise<void>;
   onResetDemoData: () => void;
 }
@@ -38,13 +47,16 @@ interface LoginViewProps {
 export function LoginView({
   quickUsers,
   isSupabaseMode = false,
+  initialMode = 'login',
+  initialError = null,
   onSignInCredentials,
   onRequestPasswordReset,
   onConfirmPasswordReset,
+  onUpdateRecoveryPassword,
   onQuickSelect,
   onResetDemoData,
 }: LoginViewProps) {
-  const [mode, setMode] = useState<AuthMode>('login');
+  const [mode, setMode] = useState<AuthMode>(initialMode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -57,7 +69,7 @@ export function LoginView({
   const [showNewPassword, setShowNewPassword] = useState(false);
 
   const [showQuickAccess, setShowQuickAccess] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(initialError);
   const [loading, setLoading] = useState(false);
 
   const switchMode = (next: AuthMode) => {
@@ -99,6 +111,30 @@ export function LoginView({
     }
   };
 
+  const handleRecoveryPasswordSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    setError(null);
+    if (newPassword !== confirmPassword) {
+      setError('A confirmação de senha não coincide com a nova senha.');
+      return;
+    }
+    if (!onUpdateRecoveryPassword) return;
+    setLoading(true);
+    try {
+      await onUpdateRecoveryPassword(newPassword);
+      setPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setMode('reset_done');
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Não foi possível atualizar a senha.',
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleConfirmResetSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setError(null);
@@ -131,28 +167,39 @@ export function LoginView({
   };
 
   return (
-    <div className="min-h-dvh bg-[#F5F6F8] lg:grid lg:grid-cols-12">
+    <div className="min-h-dvh bg-[#F8FAFC] lg:grid lg:grid-cols-12">
       {/* Left Studio Brand Panel */}
-      <aside className="origin-grid-bg relative flex flex-col justify-between bg-[#090D16] px-5 py-6 text-white sm:px-8 sm:py-8 lg:col-span-5 lg:px-12 lg:py-11">
+      <aside className="origin-grid-bg relative flex flex-col justify-between bg-[#172B45] px-5 py-6 text-white sm:px-8 sm:py-8 lg:col-span-5 lg:px-12 lg:py-11">
+        <div className="pointer-events-none absolute top-0 right-0 left-0 flex h-1">
+          <div className="flex-1 bg-[#C62828]" />
+          <div className="w-24 bg-[#D4AF37]" />
+        </div>
         <div className="space-y-6 lg:space-y-10">
           {/* Origin Studio + Product Brand */}
           <div className="flex items-center justify-between gap-4">
             <div className="flex items-center gap-2.5 min-w-0">
-              <OriginStudioMark variant="light" className="h-7 w-7 shrink-0" />
-              <span className="truncate text-[17px] font-bold tracking-tight text-white">
-                ValidaReparo
+              <ValidadorMark variant="light" className="h-8 w-8 shrink-0" />
+              <span className="truncate text-[18px] font-bold tracking-tight text-white">
+                Validador
               </span>
             </div>
-            <span className="text-xs font-medium text-slate-400 whitespace-nowrap shrink-0">
-              Origin Studio
-            </span>
+            <div className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
+              <OriginStudioMark variant="light" className="h-4 w-4 shrink-0" />
+              <span className="text-[11px] font-bold tracking-[0.06em] text-white">
+                ORIGIN
+              </span>
+              <span className="text-[11px] font-semibold tracking-[0.08em] text-[#00C2A8]">
+                STUDIO
+              </span>
+            </div>
           </div>
 
           <div className="space-y-3 lg:space-y-4">
+            <div className="h-0.5 w-12 rounded-full bg-[#C62828]" aria-hidden="true" />
             <h1 className="text-2xl font-bold leading-tight tracking-tight text-balance sm:text-3xl lg:text-[34px]">
               Validação de reparos em campo por SA.
             </h1>
-            <p className="max-w-md text-sm leading-relaxed text-slate-300 lg:text-[15px]">
+            <p className="max-w-md text-sm leading-relaxed text-slate-200 lg:text-[15px]">
               Centralize as três evidências fotográficas em um card único, acompanhe reenvios e garanta a conformidade técnica de cada equipe.
             </p>
           </div>
@@ -160,29 +207,29 @@ export function LoginView({
 
         {/* Desktop Visual Preview */}
         <div className="mt-10 hidden space-y-6 lg:block">
-          <div className="overflow-hidden rounded-xl border border-white/10 bg-[#0F1623]">
+          <div className="overflow-hidden rounded-xl border border-[#345578] bg-[#12233A]">
             <div className="relative aspect-[16/9]">
               <EvidenceImage
-                src="/src/assets/images/evidence_modem_installed_1798491125862.jpg"
+                src="/src/assets/images/modem_installed_unbranded_1798545979152.jpg"
                 alt="Exemplo de modem GPON instalado com acabamento interno limpo"
                 fallbackLabel="Evidência de campo"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#090D16]/95 via-[#090D16]/30 to-transparent" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#172B45]/95 via-[#172B45]/30 to-transparent" />
               <div className="absolute right-4 bottom-3.5 left-4">
-                <p className="font-mono text-xs font-medium text-blue-300 tabular-nums">
-                  SA 84521094 · 3 evidências verificadas
+                <p className="font-mono text-xs font-medium text-[#D4AF37] tabular-nums">
+                  SA 84521094 · 5 evidências verificadas
                 </p>
                 <p className="mt-0.5 text-sm font-semibold text-white">
-                  Etiqueta do modem, velocidade e acabamento
+                  Modem, velocidade, acabamento e potências ópticas
                 </p>
               </div>
             </div>
           </div>
 
-          <div className="flex items-center justify-between border-t border-white/10 pt-5">
-            <OriginStudioBadge theme="dark" />
+          <div className="flex items-center justify-between border-t border-[#345578]/70 pt-5">
+            <OriginStudioBadge theme="dark" showTagline />
             {!isSupabaseMode && (
-              <span className="text-xs text-slate-500">Fase 1 · Local</span>
+              <span className="text-xs text-slate-300">Fase 1 · Local</span>
             )}
           </div>
         </div>
@@ -192,11 +239,11 @@ export function LoginView({
       <main className="flex flex-col justify-center px-4 py-8 sm:px-8 sm:py-12 lg:col-span-7 lg:px-14 xl:px-20">
         <div className="mx-auto w-full max-w-[460px] space-y-7">
           {/* Card Container */}
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs sm:p-8">
+          <div className="overflow-hidden rounded-xl border border-slate-200 border-t-[3px] border-t-[#C62828] bg-white p-5 shadow-xs sm:p-8">
             {mode === 'login' && (
               <div className="space-y-6">
                 <div className="space-y-1">
-                  <h2 className="text-xl font-bold tracking-tight text-[#090D16] sm:text-2xl">
+                  <h2 className="text-xl font-bold tracking-tight text-[#0F172A] sm:text-2xl">
                     Entrar na plataforma
                   </h2>
                   <p className="text-sm text-slate-600">
@@ -222,7 +269,7 @@ export function LoginView({
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="seu.nome@fieldops.com.br"
-                        className="h-11 w-full rounded-lg border border-slate-300 bg-white pr-3.5 pl-10 text-base text-[#090D16] placeholder:text-slate-400 transition-colors focus:border-[#254EDB] sm:text-sm"
+                        className="h-11 w-full rounded-lg border border-slate-300 bg-white pr-3.5 pl-10 text-base text-[#0F172A] placeholder:text-slate-400 transition-colors focus:border-[#2563EB] sm:text-sm"
                       />
                     </div>
                   </div>
@@ -238,7 +285,7 @@ export function LoginView({
                       <button
                         type="button"
                         onClick={() => switchMode('forgot')}
-                        className="text-xs font-semibold text-[#254EDB] transition-colors hover:text-[#1D3FB8] whitespace-nowrap"
+                        className="text-xs font-semibold text-[#2563EB] transition-colors hover:text-[#1D4ED8] whitespace-nowrap"
                       >
                         Esqueci a senha
                       </button>
@@ -253,7 +300,7 @@ export function LoginView({
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder="Digite sua senha"
-                        className="h-11 w-full rounded-lg border border-slate-300 bg-white pr-11 pl-10 text-base text-[#090D16] placeholder:text-slate-400 transition-colors focus:border-[#254EDB] sm:text-sm"
+                        className="h-11 w-full rounded-lg border border-slate-300 bg-white pr-11 pl-10 text-base text-[#0F172A] placeholder:text-slate-400 transition-colors focus:border-[#2563EB] sm:text-sm"
                       />
                       <button
                         type="button"
@@ -282,7 +329,7 @@ export function LoginView({
                   <button
                     type="submit"
                     disabled={loading}
-                    className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#254EDB] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#1D3FB8] disabled:opacity-60"
+                    className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#2563EB] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#1D4ED8] disabled:opacity-60"
                   >
                     {loading ? 'Validando acesso...' : 'Entrar'}
                     <ArrowRight className="h-4 w-4" />
@@ -296,14 +343,14 @@ export function LoginView({
                 <button
                   type="button"
                   onClick={() => switchMode('login')}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 transition-colors hover:text-[#090D16]"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 transition-colors hover:text-[#0F172A]"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
                   Voltar ao login
                 </button>
 
                 <div className="space-y-1">
-                  <h2 className="text-xl font-bold tracking-tight text-[#090D16] sm:text-2xl">
+                  <h2 className="text-xl font-bold tracking-tight text-[#0F172A] sm:text-2xl">
                     Recuperar senha
                   </h2>
                   <p className="text-sm text-slate-600">
@@ -327,8 +374,8 @@ export function LoginView({
                         required
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
-                        placeholder="carla.mendes@fieldops.com.br"
-                        className="h-11 w-full rounded-lg border border-slate-300 bg-white pr-3.5 pl-10 text-base text-[#090D16] placeholder:text-slate-400 focus:border-[#254EDB] sm:text-sm"
+                        placeholder="seu.nome@empresa.com.br"
+                        className="h-11 w-full rounded-lg border border-slate-300 bg-white pr-3.5 pl-10 text-base text-[#0F172A] placeholder:text-slate-400 focus:border-[#2563EB] sm:text-sm"
                       />
                     </div>
                   </div>
@@ -345,10 +392,143 @@ export function LoginView({
                   <button
                     type="submit"
                     disabled={loading}
-                    className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#254EDB] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#1D3FB8] disabled:opacity-60"
+                    className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#2563EB] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#1D4ED8] disabled:opacity-60"
                   >
-                    {loading ? 'Verificando conta...' : 'Enviar código de recuperação'}
+                    {loading ? 'Enviando código...' : 'Enviar código de recuperação'}
                     <ArrowRight className="h-4 w-4" />
+                  </button>
+                </form>
+              </div>
+            )}
+
+            {mode === 'reset_sent' && (
+              <div className="space-y-5">
+                <button
+                  type="button"
+                  onClick={() => switchMode('forgot')}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 transition-colors hover:text-[#0F172A]"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  Alterar e-mail
+                </button>
+
+                <div className="space-y-2">
+                  <CheckCircle2 className="h-9 w-9 text-emerald-700" strokeWidth={1.9} />
+                  <h2 className="text-xl font-bold tracking-tight text-[#0F172A]">
+                    Verifique seu e-mail
+                  </h2>
+                  <p className="text-sm leading-relaxed text-slate-600">
+                    Enviamos um link de redefinição para{' '}
+                    <strong className="font-semibold text-[#0F172A]">{maskedEmail}</strong>.
+                    Abra o e-mail e clique em{' '}
+                    <strong className="font-semibold text-[#0F172A]">Redefinir senha</strong>{' '}
+                    para escolher uma nova senha.
+                  </p>
+                  <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                    Não encontrou? Confira a pasta de spam ou lixo eletrônico.
+                  </p>
+                </div>
+
+                <div className="flex flex-col gap-2">
+                  <button
+                    type="button"
+                    onClick={() => switchMode('login')}
+                    className="inline-flex h-11 w-full items-center justify-center rounded-lg bg-[#2563EB] px-5 text-sm font-semibold text-white hover:bg-[#1D4ED8]"
+                  >
+                    Voltar ao login
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => switchMode('reset')}
+                    className="inline-flex h-9 w-full items-center justify-center text-xs font-semibold text-slate-600 hover:text-[#0F172A]"
+                  >
+                    Recebi um código numérico
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {mode === 'recovery_password' && (
+              <div className="space-y-6">
+                <div className="space-y-1.5">
+                  <h2 className="text-xl font-bold tracking-tight text-[#0F172A]">
+                    Definir nova senha
+                  </h2>
+                  <p className="text-sm text-slate-600">
+                    Link validado com sucesso. Escolha uma nova senha para acessar a plataforma.
+                  </p>
+                </div>
+
+                <form onSubmit={handleRecoveryPasswordSubmit} className="space-y-4" noValidate>
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="rec-new-password"
+                      className="block text-sm font-medium text-slate-800"
+                    >
+                      Nova senha
+                    </label>
+                    <div className="relative">
+                      <Lock className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                      <input
+                        id="rec-new-password"
+                        type={showNewPassword ? 'text' : 'password'}
+                        required
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        placeholder="Mínimo 6 caracteres"
+                        className="h-11 w-full rounded-lg border border-slate-300 bg-white pr-11 pl-10 text-base text-[#0F172A] focus:border-[#2563EB] sm:text-sm"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowNewPassword((prev) => !prev)}
+                        aria-label={showNewPassword ? 'Ocultar senha' : 'Ver senha'}
+                        className="absolute top-1/2 right-2 -translate-y-1/2 inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100"
+                      >
+                        {showNewPassword ? (
+                          <EyeOff className="h-4 w-4" />
+                        ) : (
+                          <Eye className="h-4 w-4" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="rec-confirm-password"
+                      className="block text-sm font-medium text-slate-800"
+                    >
+                      Confirmar nova senha
+                    </label>
+                    <div className="relative">
+                      <Lock className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                      <input
+                        id="rec-confirm-password"
+                        type={showNewPassword ? 'text' : 'password'}
+                        required
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        placeholder="Repita a nova senha"
+                        className="h-11 w-full rounded-lg border border-slate-300 bg-white pr-3.5 pl-10 text-base text-[#0F172A] focus:border-[#2563EB] sm:text-sm"
+                      />
+                    </div>
+                  </div>
+
+                  {error && (
+                    <p
+                      role="alert"
+                      className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800"
+                    >
+                      {error}
+                    </p>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="inline-flex h-11 w-full items-center justify-center rounded-lg bg-[#2563EB] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#1D4ED8] disabled:opacity-60"
+                  >
+                    {loading ? 'Salvando senha...' : 'Salvar nova senha'}
                   </button>
                 </form>
               </div>
@@ -359,19 +539,19 @@ export function LoginView({
                 <button
                   type="button"
                   onClick={() => switchMode('forgot')}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 transition-colors hover:text-[#090D16]"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 transition-colors hover:text-[#0F172A]"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
                   Alterar e-mail
                 </button>
 
                 <div className="space-y-1.5">
-                  <h2 className="text-xl font-bold tracking-tight text-[#090D16]">
+                  <h2 className="text-xl font-bold tracking-tight text-[#0F172A]">
                     Definir nova senha
                   </h2>
                   <p className="text-sm text-slate-600">
                     Código enviado para{' '}
-                    <strong className="font-semibold text-[#090D16]">{maskedEmail}</strong>.
+                    <strong className="font-semibold text-[#0F172A]">{maskedEmail}</strong>.
                   </p>
                   {demoCodeHint ? (
                     <p className="rounded-lg border border-blue-200 bg-blue-50/70 px-3 py-2 text-xs text-blue-950">
@@ -383,7 +563,7 @@ export function LoginView({
                     </p>
                   ) : (
                     <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
-                      Verifique sua caixa de entrada (ou spam) e digite o código de 6 dígitos recebido por e-mail.
+                      Verifique sua caixa de entrada (ou spam) e digite o código recebido por e-mail.
                     </p>
                   )}
                 </div>
@@ -394,7 +574,7 @@ export function LoginView({
                       htmlFor="reset-code"
                       className="block text-sm font-medium text-slate-800"
                     >
-                      Código de verificação (6 dígitos)
+                      Código de verificação
                     </label>
                     <div className="relative">
                       <KeyRound className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -402,12 +582,12 @@ export function LoginView({
                         id="reset-code"
                         type="text"
                         inputMode="numeric"
-                        maxLength={6}
+                        maxLength={8}
                         required
                         value={resetCode}
                         onChange={(e) => setResetCode(e.target.value.replace(/\D/g, ''))}
-                        placeholder="482910"
-                        className="h-11 w-full rounded-lg border border-slate-300 bg-white pr-3.5 pl-10 font-mono text-base tracking-widest text-[#090D16] tabular-nums placeholder:font-sans placeholder:text-sm placeholder:tracking-normal focus:border-[#254EDB]"
+                        placeholder="Digite o código recebido"
+                        className="h-11 w-full rounded-lg border border-slate-300 bg-white pr-3.5 pl-10 font-mono text-base tracking-widest text-[#0F172A] tabular-nums placeholder:font-sans placeholder:text-sm placeholder:tracking-normal focus:border-[#2563EB]"
                       />
                     </div>
                   </div>
@@ -428,7 +608,7 @@ export function LoginView({
                         value={newPassword}
                         onChange={(e) => setNewPassword(e.target.value)}
                         placeholder="Mínimo 6 caracteres"
-                        className="h-11 w-full rounded-lg border border-slate-300 bg-white pr-11 pl-10 text-base text-[#090D16] focus:border-[#254EDB] sm:text-sm"
+                        className="h-11 w-full rounded-lg border border-slate-300 bg-white pr-11 pl-10 text-base text-[#0F172A] focus:border-[#2563EB] sm:text-sm"
                       />
                       <button
                         type="button"
@@ -461,7 +641,7 @@ export function LoginView({
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
                         placeholder="Repita a nova senha"
-                        className="h-11 w-full rounded-lg border border-slate-300 bg-white pr-3.5 pl-10 text-base text-[#090D16] focus:border-[#254EDB] sm:text-sm"
+                        className="h-11 w-full rounded-lg border border-slate-300 bg-white pr-3.5 pl-10 text-base text-[#0F172A] focus:border-[#2563EB] sm:text-sm"
                       />
                     </div>
                   </div>
@@ -478,7 +658,7 @@ export function LoginView({
                   <button
                     type="submit"
                     disabled={loading}
-                    className="inline-flex h-11 w-full items-center justify-center rounded-lg bg-[#254EDB] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#1D3FB8] disabled:opacity-60"
+                    className="inline-flex h-11 w-full items-center justify-center rounded-lg bg-[#2563EB] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#1D4ED8] disabled:opacity-60"
                   >
                     {loading ? 'Salvando senha...' : 'Redefinir senha'}
                   </button>
@@ -493,21 +673,25 @@ export function LoginView({
                   strokeWidth={1.9}
                 />
                 <div className="space-y-1.5">
-                  <h2 className="text-xl font-bold text-[#090D16]">
+                  <h2 className="text-xl font-bold text-[#0F172A]">
                     Senha atualizada
                   </h2>
                   <p className="text-sm text-slate-600">
-                    Sua nova senha foi salva. Agora você já pode entrar com o e-mail{' '}
-                    <strong className="font-semibold text-[#090D16] break-all">
-                      {email}
-                    </strong>
+                    Sua nova senha foi salva. Agora você já pode entrar com{' '}
+                    {email ? (
+                      <strong className="font-semibold text-[#0F172A] break-all">
+                        {email}
+                      </strong>
+                    ) : (
+                      'seu e-mail cadastrado'
+                    )}
                     .
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => switchMode('login')}
-                  className="inline-flex h-11 w-full items-center justify-center rounded-lg bg-[#254EDB] px-5 text-sm font-semibold text-white hover:bg-[#1D3FB8]"
+                  className="inline-flex h-11 w-full items-center justify-center rounded-lg bg-[#2563EB] px-5 text-sm font-semibold text-white hover:bg-[#1D4ED8]"
                 >
                   Ir para o login
                 </button>
@@ -558,7 +742,7 @@ export function LoginView({
                         {getInitials(user.full_name)}
                       </span>
                       <div className="min-w-0">
-                        <p className="truncate text-xs font-semibold text-[#090D16]">
+                        <p className="truncate text-xs font-semibold text-[#0F172A]">
                           {user.full_name}
                         </p>
                         <p className="truncate text-[11px] text-slate-500">
@@ -572,7 +756,7 @@ export function LoginView({
                       type="button"
                       disabled={loading}
                       onClick={() => handleQuickClick(user.id)}
-                      className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-semibold text-[#254EDB] transition-colors hover:bg-blue-50 disabled:opacity-60 whitespace-nowrap shrink-0"
+                      className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-semibold text-[#2563EB] transition-colors hover:bg-blue-50 disabled:opacity-60 whitespace-nowrap shrink-0"
                     >
                       Entrar
                     </button>
@@ -586,7 +770,7 @@ export function LoginView({
                   <button
                     type="button"
                     onClick={onResetDemoData}
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 hover:text-[#090D16] whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 hover:text-[#0F172A] whitespace-nowrap shrink-0"
                   >
                     <RotateCcw className="h-3 w-3" />
                     Restaurar

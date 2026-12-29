@@ -32,6 +32,9 @@ export interface AuthRepository {
   signInWithCredentials(email: string, password: string): Promise<UserProfile>;
   requestPasswordReset(email: string): Promise<{ maskedEmail: string; demoCode: string }>;
   confirmPasswordReset(email: string, code: string, newPassword: string): Promise<void>;
+  onPasswordRecovery(callback: () => void): () => void;
+  updatePasswordFromRecovery(newPassword: string): Promise<void>;
+  consumeRecoveryUrlError(): string | null;
   switchProfile(userId: string): Promise<UserProfile>;
   signOut(): Promise<void>;
 }

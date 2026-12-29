@@ -22,7 +22,7 @@ export function StatusIndicator({ status, size = 'md' }: StatusIndicatorProps) {
 
   if (status === 'rejected') {
     return (
-      <span className={`inline-flex items-center gap-1.5 font-semibold text-red-700 whitespace-nowrap ${textSize}`}>
+      <span className={`inline-flex items-center gap-1.5 font-semibold text-[#C62828] whitespace-nowrap ${textSize}`}>
         <XCircle className={`${iconSize} shrink-0`} strokeWidth={2} />
         {getStatusLabel(status)}
       </span>

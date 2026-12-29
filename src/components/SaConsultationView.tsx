@@ -152,7 +152,7 @@ export function SaConsultationView({
       >
         <div className="bg-white p-4 sm:px-5">
           <p className="text-xs font-medium text-slate-500">Registros visíveis</p>
-          <p className="mt-1 font-mono text-2xl font-semibold text-[#090D16] tabular-nums">
+          <p className="mt-1 font-mono text-2xl font-semibold text-[#0F172A] tabular-nums">
             {counts.all}
           </p>
         </div>
@@ -170,7 +170,7 @@ export function SaConsultationView({
         </div>
         <div className="bg-white p-4 sm:px-5">
           <p className="text-xs font-medium text-slate-500">Reprovadas</p>
-          <p className="mt-1 font-mono text-2xl font-semibold text-red-700 tabular-nums">
+          <p className="mt-1 font-mono text-2xl font-semibold text-[#C62828] tabular-nums">
             {counts.rejected}
           </p>
         </div>
@@ -183,7 +183,7 @@ export function SaConsultationView({
           className="flex flex-col gap-3 sm:flex-row sm:items-end"
         >
           <div className="min-w-0 flex-1 space-y-1.5">
-            <label htmlFor="sa-search" className="block text-sm font-semibold text-[#090D16]">
+            <label htmlFor="sa-search" className="block text-sm font-semibold text-[#0F172A]">
               Buscar por SA (8 dígitos numéricos)
             </label>
             <div className="relative">
@@ -201,7 +201,7 @@ export function SaConsultationView({
                   if (next.length === 0) setActiveSaQuery('');
                 }}
                 placeholder="Ex.: 84521094"
-                className="h-11 w-full rounded-lg border border-slate-300 bg-white pr-11 pl-10 font-mono text-base font-medium tracking-wider text-[#090D16] tabular-nums placeholder:font-sans placeholder:text-sm placeholder:tracking-normal placeholder:text-slate-400 focus:border-[#254EDB]"
+                className="h-11 w-full rounded-lg border border-slate-300 bg-white pr-11 pl-10 font-mono text-base font-medium tracking-wider text-[#0F172A] tabular-nums placeholder:font-sans placeholder:text-sm placeholder:tracking-normal placeholder:text-slate-400 focus:border-[#2563EB]"
               />
               {saInput.length > 0 && (
                 <button
@@ -218,14 +218,14 @@ export function SaConsultationView({
 
           <button
             type="submit"
-            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#254EDB] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#1D3FB8] whitespace-nowrap shrink-0 sm:w-auto"
+            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#2563EB] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#1D4ED8] whitespace-nowrap shrink-0 sm:w-auto"
           >
             Consultar SA
           </button>
         </form>
 
         {searchError && (
-          <p role="alert" className="text-xs font-medium text-red-700">
+          <p role="alert" className="text-xs font-medium text-[#C62828]">
             {searchError}
           </p>
         )}
@@ -261,8 +261,8 @@ export function SaConsultationView({
                     }}
                     className={`min-h-[34px] rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                       active
-                        ? 'bg-white text-[#090D16] shadow-xs'
-                        : 'text-slate-600 hover:text-[#090D16]'
+                        ? 'bg-white text-[#0F172A] shadow-xs'
+                        : 'text-slate-600 hover:text-[#0F172A]'
                     }`}
                   >
                     {tab.label}
@@ -281,8 +281,8 @@ export function SaConsultationView({
                   key={item.sa}
                   type="button"
                   onClick={() => handleSelectQuickSa(item.sa)}
-                  className={`font-mono font-semibold tabular-nums underline-offset-4 transition-colors hover:text-[#254EDB] hover:underline ${
-                    activeSaQuery === item.sa ? 'text-[#254EDB] underline' : 'text-slate-700'
+                  className={`font-mono font-semibold tabular-nums underline-offset-4 transition-colors hover:text-[#2563EB] hover:underline ${
+                    activeSaQuery === item.sa ? 'text-[#2563EB] underline' : 'text-slate-700'
                   }`}
                 >
                   {item.sa}
@@ -297,7 +297,7 @@ export function SaConsultationView({
       {/* Resubmission History Notice */}
       {activeSaQuery && (groupedBySaCounts.get(activeSaQuery) ?? 0) > 1 && (
         <div className="flex items-start gap-3 rounded-lg border border-blue-200 bg-blue-50/70 px-4 py-3 text-xs leading-relaxed text-blue-950 sm:text-sm">
-          <History className="mt-0.5 h-4 w-4 shrink-0 text-[#254EDB]" />
+          <History className="mt-0.5 h-4 w-4 shrink-0 text-[#2563EB]" />
           <p>
             A SA <span className="font-mono font-semibold tabular-nums">{activeSaQuery}</span> possui{' '}
             <strong>{groupedBySaCounts.get(activeSaQuery)} envios registrados</strong>. Os cards são exibidos em ordem cronológica, com o envio mais recente em destaque no topo sem sobrescrever o histórico anterior.
@@ -326,7 +326,7 @@ export function SaConsultationView({
       ) : (
         <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white px-5 py-12 text-center sm:py-14">
           <Search className="h-7 w-7 text-slate-400" strokeWidth={1.75} />
-          <h3 className="mt-3 text-base font-semibold text-[#090D16]">
+          <h3 className="mt-3 text-base font-semibold text-[#0F172A]">
             {activeSaQuery
               ? `Nenhum registro encontrado para a SA ${activeSaQuery}`
               : 'Nenhuma ATV encontrada neste filtro'}
@@ -350,7 +350,7 @@ export function SaConsultationView({
               <button
                 type="button"
                 onClick={onNavigateToSubmit}
-                className="h-11 w-full rounded-lg bg-[#254EDB] px-5 text-sm font-semibold text-white hover:bg-[#1D3FB8] sm:h-10 sm:w-auto"
+                className="h-11 w-full rounded-lg bg-[#2563EB] px-5 text-sm font-semibold text-white hover:bg-[#1D4ED8] sm:h-10 sm:w-auto"
               >
                 Registrar nova ATV
               </button>

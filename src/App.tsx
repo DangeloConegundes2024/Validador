@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AppRoute, AppShell } from './components/AppShell';
-import { LoginView } from './components/LoginView';
+import { AuthMode, LoginView } from './components/LoginView';
 import { MasksCatalogView } from './components/MasksCatalogView';
 import { SaConsultationView } from './components/SaConsultationView';
 import { TechnicianFormView } from './components/TechnicianFormView';
@@ -54,6 +54,8 @@ export default function App() {
 
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+  const [authInitialMode, setAuthInitialMode] = useState<AuthMode>('login');
+  const [authInitialError, setAuthInitialError] = useState<string | null>(null);
 
   const notify = useCallback((type: ToastMessage['type'], message: string) => {
     setToast({ id: Date.now(), type, message });
@@ -95,6 +97,20 @@ export default function App() {
 
   useEffect(() => {
     let mounted = true;
+    const urlError = authService.consumeRecoveryUrlError();
+    if (urlError) {
+      setAuthInitialMode('forgot');
+      setAuthInitialError(urlError);
+    }
+
+    const unsubscribeRecovery = authService.onPasswordRecovery(() => {
+      if (!mounted) return;
+      setCurrentUser(null);
+      setAuthInitialMode('recovery_password');
+      setAuthInitialError(null);
+      setBooting(false);
+    });
+
     (async () => {
       try {
         const [sessionUser, availableUsers] = await Promise.all([
@@ -114,6 +130,7 @@ export default function App() {
     })();
     return () => {
       mounted = false;
+      unsubscribeRecovery();
     };
   }, [loadWorkspaceData]);
 
@@ -143,6 +160,13 @@ export default function App() {
   ) => {
     await authService.confirmPasswordReset(email, code, newPassword);
     notify('success', 'Senha redefinida com sucesso.');
+  };
+
+  const handleUpdateRecoveryPassword = async (newPassword: string) => {
+    await authService.updatePasswordFromRecovery(newPassword);
+    setAuthInitialMode('login');
+    setAuthInitialError(null);
+    notify('success', 'Senha atualizada com sucesso. Faça login com a nova senha.');
   };
 
   const handleSwitchProfile = async (userId: string) => {
@@ -237,8 +261,12 @@ export default function App() {
   const handleUpdateUser = async (userId: string, input: UpdateUserInput) => {
     if (!currentUser) return;
     const updated = await usersService.updateUser(currentUser, userId, input);
+    const nextCurrentUser = userId === currentUser.id ? updated : currentUser;
+    if (userId === currentUser.id) {
+      setCurrentUser(updated);
+    }
     await refreshQuickUsers();
-    await loadWorkspaceData(currentUser);
+    await loadWorkspaceData(nextCurrentUser);
     notify('success', `Cadastro de ${updated.full_name} atualizado.`);
   };
 
@@ -269,7 +297,7 @@ export default function App() {
 
   if (booting) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F4F6F9] text-sm font-medium text-slate-600">
+      <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC] text-sm font-medium text-slate-600">
         Carregando plataforma...
       </div>
     );
@@ -299,7 +327,7 @@ export default function App() {
           <button
             type="button"
             onClick={handleExecuteReset}
-            className="h-10 rounded-lg bg-red-700 px-4 text-sm font-semibold text-white hover:bg-red-800"
+            className="h-10 rounded-lg bg-[#C62828] px-4 text-sm font-semibold text-white hover:bg-[#E53935]"
           >
             Restaurar dados
           </button>
@@ -312,11 +340,15 @@ export default function App() {
     return (
       <>
         <LoginView
+          key={`${authInitialMode}-${authInitialError ?? ''}`}
           quickUsers={quickUsers}
           isSupabaseMode={isUsingSupabase}
+          initialMode={authInitialMode}
+          initialError={authInitialError}
           onSignInCredentials={handleSignInCredentials}
           onRequestPasswordReset={handleRequestPasswordReset}
           onConfirmPasswordReset={handleConfirmPasswordReset}
+          onUpdateRecoveryPassword={handleUpdateRecoveryPassword}
           onQuickSelect={handleSwitchProfile}
           onResetDemoData={() => setConfirmResetOpen(true)}
         />
@@ -346,7 +378,7 @@ export default function App() {
     submit: {
       title: 'Encerramento de ATV',
       description:
-        'Preencha os 13 campos obrigatórios (incluindo nome e sobrenome separados) e anexe as 3 evidências fotográficas.',
+        'Preencha os 15 campos obrigatórios (incluindo nome e sobrenome separados) e anexe as 5 evidências fotográficas.',
     },
     users: {
       title:
@@ -416,6 +448,7 @@ export default function App() {
             users={users}
             supervisors={supervisors}
             orderCountsByUser={orderCountsByUser}
+            isSupabaseMode={isUsingSupabase}
             onCreateUser={handleCreateUser}
             onUpdateUser={handleUpdateUser}
           />

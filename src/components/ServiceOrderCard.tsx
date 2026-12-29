@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Check, CheckCircle2, Copy, Maximize2, XCircle } from 'lucide-react';
-import { ServiceOrder, UserRole } from '../types/domain';
+import { EVIDENCE_REQUIREMENTS, ServiceOrder, UserRole } from '../types/domain';
 import { formatDateTime, formatPhone } from '../utils/formatters';
 import { EvidenceImage } from './EvidenceImage';
 import { EvidenceLightbox } from './EvidenceLightbox';
@@ -88,7 +88,7 @@ export function ServiceOrderCard({
       {/* Card Header */}
       <div className="flex flex-col gap-2.5 border-b border-slate-200 bg-slate-50/70 px-4 py-3.5 sm:px-6 sm:py-4 xl:flex-row xl:items-center xl:justify-between">
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-          <h2 className="font-mono text-lg font-semibold tracking-tight text-[#090D16] tabular-nums sm:text-xl">
+          <h2 className="font-mono text-lg font-semibold tracking-tight text-[#0F172A] tabular-nums sm:text-xl">
             SA {order.sa_number}
           </h2>
           <span aria-hidden="true" className="text-slate-300">
@@ -138,7 +138,7 @@ export function ServiceOrderCard({
               {order.rejection_reason}
             </p>
             {order.validated_at && (
-              <p className="mt-1.5 font-mono text-xs text-red-700 tabular-nums">
+              <p className="mt-1.5 font-mono text-xs text-[#C62828] tabular-nums">
                 Registrado em {formatDateTime(order.validated_at)}
               </p>
             )}
@@ -164,14 +164,14 @@ export function ServiceOrderCard({
           <dl className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
             <div className="min-w-0 space-y-0.5">
               <dt className="text-xs font-medium text-slate-500">Acesso GPON</dt>
-              <dd className="break-all font-mono text-sm font-semibold text-[#090D16] tabular-nums">
+              <dd className="break-all font-mono text-sm font-semibold text-[#0F172A] tabular-nums">
                 {order.gpon_access}
               </dd>
             </div>
 
             <div className="min-w-0 space-y-0.5">
               <dt className="text-xs font-medium text-slate-500">Atendeu o técnico</dt>
-              <dd className="break-words text-sm font-semibold text-[#090D16]">
+              <dd className="break-words text-sm font-semibold text-[#0F172A]">
                 {order.contact_name}
               </dd>
               <dd className="flex items-center gap-1.5 font-mono text-xs text-slate-600 tabular-nums">
@@ -213,8 +213,8 @@ export function ServiceOrderCard({
               <dt className="text-xs font-medium text-slate-500">
                 Máscara de encerramento utilizada (snapshot preservado)
               </dt>
-              <dd className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm text-[#090D16]">
-                <span className="font-mono font-semibold text-[#254EDB] tabular-nums">
+              <dd className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm text-[#0F172A]">
+                <span className="font-mono font-semibold text-[#2563EB] tabular-nums">
                   {order.mask_code_snapshot}
                 </span>
                 <span className="break-words text-slate-700">
@@ -247,14 +247,14 @@ export function ServiceOrderCard({
           </div>
         </section>
 
-        {/* 3 Fixed Evidence Image Slots */}
+        {/* Evidence Image Slots */}
         <section
           aria-label="Galeria de evidências"
           className="space-y-3 border-t border-slate-200 pt-5"
         >
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h3 className="text-sm font-semibold text-[#090D16]">
-              Evidências fotográficas (3/3)
+            <h3 className="text-sm font-semibold text-[#0F172A]">
+              Evidências fotográficas ({order.evidences.length}/{Math.max(order.evidences.length, EVIDENCE_REQUIREMENTS.length)})
             </h3>
             <p className="text-xs text-slate-500">
               Toque em qualquer imagem para ampliar em tela cheia
@@ -275,8 +275,8 @@ export function ServiceOrderCard({
                     fallbackLabel={`Evidência ${evidence.slot}`}
                     className="h-full w-full object-cover transition-transform duration-200 ease-out group-hover:scale-[1.03]"
                   />
-                  <span className="pointer-events-none absolute inset-0 flex items-end justify-end bg-gradient-to-t from-[#090D16]/60 via-transparent to-transparent p-2.5 opacity-90 transition-opacity group-hover:opacity-100">
-                    <span className="inline-flex items-center gap-1 rounded bg-[#090D16]/80 px-2 py-1 text-xs font-medium text-white backdrop-blur-xs">
+                  <span className="pointer-events-none absolute inset-0 flex items-end justify-end bg-gradient-to-t from-[#0F172A]/60 via-transparent to-transparent p-2.5 opacity-90 transition-opacity group-hover:opacity-100">
+                    <span className="inline-flex items-center gap-1 rounded bg-[#0F172A]/80 px-2 py-1 text-xs font-medium text-white backdrop-blur-xs">
                       <Maximize2 className="h-3 w-3" />
                       Ampliar
                     </span>
@@ -300,7 +300,7 @@ export function ServiceOrderCard({
             {!rejecting ? (
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-xs text-slate-500">
-                  Revise as 3 evidências e a máscara utilizada antes de concluir a validação.
+                  Revise as evidências e a máscara utilizada antes de concluir a validação.
                 </p>
                 <div className="flex w-full flex-col-reverse gap-2.5 sm:w-auto sm:flex-row sm:items-center">
                   <button
@@ -310,7 +310,7 @@ export function ServiceOrderCard({
                       setRejecting(true);
                       setValidationError(null);
                     }}
-                    className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-red-200 bg-white px-4 text-sm font-semibold text-red-700 transition-colors hover:bg-red-50 disabled:opacity-50 whitespace-nowrap sm:h-10 sm:w-auto"
+                    className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-red-200 bg-white px-4 text-sm font-semibold text-[#C62828] transition-colors hover:bg-red-50 disabled:opacity-50 whitespace-nowrap sm:h-10 sm:w-auto"
                   >
                     <XCircle className="h-4 w-4" />
                     Reprovar
@@ -332,7 +332,7 @@ export function ServiceOrderCard({
               <div className="space-y-3 rounded-lg border border-red-200 bg-red-50/40 p-4">
                 <label
                   htmlFor={`reject-reason-${order.id}`}
-                  className="block text-sm font-semibold text-[#090D16]"
+                  className="block text-sm font-semibold text-[#0F172A]"
                 >
                   Motivo obrigatório da reprovação
                 </label>
@@ -342,10 +342,10 @@ export function ServiceOrderCard({
                   value={rejectionReason}
                   onChange={(e) => setRejectionReason(e.target.value)}
                   placeholder="Ex.: Foto da etiqueta do modem sem nitidez no número de serial. Favor reenviar com foco e geolocalização."
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-[#090D16] placeholder:text-slate-400 focus:border-red-600 sm:text-sm"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-[#0F172A] placeholder:text-slate-400 focus:border-red-600 sm:text-sm"
                 />
                 {validationError && (
-                  <p role="alert" className="text-xs font-medium text-red-700">
+                  <p role="alert" className="text-xs font-medium text-[#C62828]">
                     {validationError}
                   </p>
                 )}
@@ -365,7 +365,7 @@ export function ServiceOrderCard({
                     type="button"
                     disabled={submitting}
                     onClick={handleConfirmReject}
-                    className="h-10 w-full rounded-lg bg-red-700 px-4 text-xs font-semibold text-white hover:bg-red-800 disabled:opacity-50 sm:h-9 sm:w-auto"
+                    className="h-10 w-full rounded-lg bg-[#C62828] px-4 text-xs font-semibold text-white hover:bg-[#E53935] disabled:opacity-50 sm:h-9 sm:w-auto"
                   >
                     Confirmar reprovação
                   </button>
@@ -374,7 +374,7 @@ export function ServiceOrderCard({
             )}
 
             {!rejecting && validationError && (
-              <p role="alert" className="text-xs font-medium text-red-700">
+              <p role="alert" className="text-xs font-medium text-[#C62828]">
                 {validationError}
               </p>
             )}

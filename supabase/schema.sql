@@ -81,7 +81,7 @@ create index if not exists idx_service_orders_technician
 create table if not exists public.service_order_evidences (
   id uuid primary key default gen_random_uuid(),
   service_order_id uuid not null references public.service_orders(id) on delete cascade,
-  slot smallint not null check (slot in (1, 2, 3)),
+  slot smallint not null check (slot in (1, 2, 3, 4, 5)),
   title text not null,
   description text not null,
   storage_path text not null,
@@ -164,6 +164,67 @@ set search_path = public
 as $$
   select supervisor_id from public.profiles where id = auth.uid() and is_active = true;
 $$;
+
+create or replace function public.admin_update_user_email(
+  target_user_id uuid,
+  new_email text
+)
+returns void
+language plpgsql
+security definer
+set search_path = public, auth
+as $$
+declare
+  normalized_email text;
+begin
+  if public.current_user_role() <> 'admin_lord' then
+    raise exception 'Apenas o ADM Senhor pode alterar e-mails de login.';
+  end if;
+
+  normalized_email := lower(btrim(coalesce(new_email, '')));
+  if normalized_email = '' or normalized_email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then
+    raise exception 'Informe um e-mail válido.';
+  end if;
+
+  if not exists (select 1 from auth.users where id = target_user_id) then
+    raise exception 'Usuário não encontrado no Supabase Auth.';
+  end if;
+
+  if exists (
+    select 1 from auth.users
+    where lower(email) = normalized_email
+      and id <> target_user_id
+  ) or exists (
+    select 1 from public.profiles
+    where lower(email) = normalized_email
+      and id <> target_user_id
+  ) then
+    raise exception 'Este e-mail já está em uso por outro usuário.';
+  end if;
+
+  update auth.users
+  set email = normalized_email,
+      email_confirmed_at = coalesce(email_confirmed_at, now()),
+      email_change = '',
+      email_change_token_new = '',
+      updated_at = now()
+  where id = target_user_id;
+
+  update auth.identities
+  set identity_data = jsonb_set(identity_data, '{email}', to_jsonb(normalized_email)),
+      updated_at = now()
+  where user_id = target_user_id
+    and provider = 'email';
+
+  update public.profiles
+  set email = normalized_email,
+      updated_at = now()
+  where id = target_user_id;
+end;
+$$;
+
+revoke all on function public.admin_update_user_email(uuid, text) from public, anon;
+grant execute on function public.admin_update_user_email(uuid, text) to authenticated;
 
 -- -----------------------------------------------------------------------------
 -- 4. Row Level Security (RLS)
@@ -266,6 +327,7 @@ create policy "orders_insert_authorized"
   with check (
     technician_id = auth.uid()
     and public.current_user_has_perm('can_submit_atv')
+    and lower(reporter_email) = lower((select p.email from public.profiles p where p.id = auth.uid()))
   );
 
 drop policy if exists "orders_update_validate" on public.service_orders;
