@@ -275,7 +275,7 @@ export function AppShell({
           {headerAction && <div className="w-full shrink-0 sm:w-auto">{headerAction}</div>}
         </header>
 
-        <main className="min-w-0 flex-1 animate-enter">{children}</main>
+        <main className="min-w-0 flex-1">{children}</main>
 
         <footer className="mt-10 flex flex-col items-center justify-between gap-2 border-t border-slate-200 pt-5 text-center sm:flex-row sm:text-left">
           <OriginStudioBadge theme="light" />

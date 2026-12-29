@@ -1,4 +1,5 @@
-import { FormEvent, useMemo, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Pencil, Plus, Power, Search, ShieldCheck, X } from 'lucide-react';
 import {
   CreateUserInput,
@@ -91,6 +92,15 @@ export function UsersManagementView({
   const [supervisorFilter, setSupervisorFilter] = useState<string>('all');
 
   const [modalOpen, setModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (!modalOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [modalOpen]);
   const [editingUser, setEditingUser] = useState<UserProfile | null>(null);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -551,13 +561,14 @@ export function UsersManagementView({
       </div>
 
       {/* Create / Edit Modal */}
-      {modalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/65 p-4"
-        >
-          <div className="max-h-[90dvh] w-full max-w-xl overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl animate-enter">
+      {modalOpen &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[#0F172A]/65 p-4 pt-4 sm:items-center sm:pt-4"
+          >
+            <div className="max-h-[calc(100dvh-2rem)] w-full max-w-xl overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl animate-enter sm:my-auto sm:max-h-[calc(100dvh-3rem)]">
             <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white px-5 py-4">
               <h2 className="text-base font-bold text-[#0F172A]">
                 {editingUser ? `Editar usuário` : 'Novo usuário'}
@@ -758,9 +769,10 @@ export function UsersManagementView({
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

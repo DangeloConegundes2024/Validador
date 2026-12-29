@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { EvidenceItem } from '../types/domain';
 import { EvidenceImage } from './EvidenceImage';
@@ -52,7 +53,7 @@ export function EvidenceLightbox({
     setCurrentIndex((prev) => (prev + 1) % evidences.length);
   };
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
@@ -191,6 +192,7 @@ export function EvidenceLightbox({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
