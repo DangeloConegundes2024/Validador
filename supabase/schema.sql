@@ -98,6 +98,7 @@ create table if not exists public.service_order_evidences (
 create or replace function public.handle_updated_at()
 returns trigger
 language plpgsql
+set search_path = public
 as $$
 begin
   new.updated_at = now();
@@ -382,9 +383,12 @@ create policy "evidences_insert_authorized"
 -- 5. Storage privado: bucket "atv-photos"
 -- -----------------------------------------------------------------------------
 
-insert into storage.buckets (id, name, public)
-values ('atv-photos', 'atv-photos', false)
-on conflict (id) do nothing;
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('atv-photos', 'atv-photos', false, 5242880, array['image/jpeg', 'image/png', 'image/webp'])
+on conflict (id) do update
+set public = false,
+    file_size_limit = 5242880,
+    allowed_mime_types = array['image/jpeg', 'image/png', 'image/webp'];
 
 drop policy if exists "atv_photos_upload_auth" on storage.objects;
 create policy "atv_photos_upload_auth"

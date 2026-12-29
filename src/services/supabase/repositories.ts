@@ -20,11 +20,16 @@ import {
   getEffectivePermissions,
 } from '../../types/domain';
 import {
+  ALLOWED_IMAGE_MIME_TYPES,
+  MAX_COMPRESSED_IMAGE_BYTES,
   isValidEmail,
   isValidGponAccess,
   isValidSaNumber,
+  isValidUuid,
   onlyDigits,
+  sanitizeEvidenceFileName,
   sanitizeGponAccess,
+  validateStrongPassword,
 } from '../../utils/formatters';
 import {
   EVIDENCE_BUCKET,
@@ -89,9 +94,22 @@ function maskEmail(email: string): string {
   return `${visible}${'•'.repeat(Math.max(2, local.length - visible.length))}@${domain}`;
 }
 
-async function dataUrlToBlob(dataUrl: string): Promise<Blob> {
+async function dataUrlToBlob(dataUrl: string): Promise<{ blob: Blob; ext: string }> {
+  const match = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
+  if (!match) {
+    throw new DomainError('Formato de imagem inválido. Envie apenas JPG, PNG ou WebP.');
+  }
+  const mime = match[1];
+  if (!ALLOWED_IMAGE_MIME_TYPES.has(mime)) {
+    throw new DomainError('Tipo de imagem não permitido. Envie apenas JPG, PNG ou WebP.');
+  }
   const response = await fetch(dataUrl);
-  return response.blob();
+  const blob = await response.blob();
+  if (blob.size === 0 || blob.size > MAX_COMPRESSED_IMAGE_BYTES) {
+    throw new DomainError('A imagem processada excede o limite de segurança de 5 MB.');
+  }
+  const ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
+  return { blob, ext };
 }
 
 async function signEvidenceUrls(orders: ServiceOrder[]): Promise<ServiceOrder[]> {
@@ -260,9 +278,7 @@ export const supabaseAuthService: AuthRepository = {
         );
       }
       throw new DomainError(
-        error.message
-          ? `Não foi possível enviar o e-mail de recuperação: ${error.message}`
-          : 'Não foi possível enviar o e-mail de recuperação.',
+        'Não foi possível processar a solicitação de recuperação agora. Aguarde alguns instantes e tente novamente.',
       );
     }
 
@@ -276,13 +292,18 @@ export const supabaseAuthService: AuthRepository = {
   ): Promise<void> {
     const client = requireClient();
     const normalized = email.trim().toLowerCase();
-    if (newPassword.length < 6) {
-      throw new DomainError('A nova senha deve ter pelo menos 6 caracteres.');
+    const passwordError = validateStrongPassword(newPassword);
+    if (passwordError) {
+      throw new DomainError(passwordError);
+    }
+    const cleanCode = onlyDigits(code);
+    if (cleanCode.length < 6 || cleanCode.length > 8) {
+      throw new DomainError('Informe o código de verificação recebido por e-mail.');
     }
 
     const { error: verifyError } = await client.auth.verifyOtp({
       email: normalized,
-      token: code.trim(),
+      token: cleanCode,
       type: 'recovery',
     });
     if (verifyError) {
@@ -316,8 +337,9 @@ export const supabaseAuthService: AuthRepository = {
 
   async updatePasswordFromRecovery(newPassword: string): Promise<void> {
     const client = requireClient();
-    if (newPassword.length < 6) {
-      throw new DomainError('A nova senha deve ter pelo menos 6 caracteres.');
+    const passwordError = validateStrongPassword(newPassword);
+    if (passwordError) {
+      throw new DomainError(passwordError);
     }
 
     const { error } = await client.auth.updateUser({ password: newPassword });
@@ -481,9 +503,7 @@ export const supabaseUsersService: UsersRepository = {
         );
       }
       throw new DomainError(
-        profileError?.message
-          ? `Não foi possível salvar o perfil do usuário: ${profileError.message}`
-          : 'Não foi possível salvar o perfil do usuário.',
+        'Não foi possível salvar o perfil do usuário. Verifique os dados e suas permissões.',
       );
     }
 
@@ -596,6 +616,7 @@ export const supabaseUsersService: UsersRepository = {
   },
 
   async countOrdersByUser(_actor: UserProfile, userId: string): Promise<number> {
+    if (!isValidUuid(userId)) return 0;
     const client = requireClient();
     const { count, error } = await client
       .from('service_orders')
@@ -627,16 +648,29 @@ export const supabaseMasksService: MasksRepository = {
       throw new DomainError('Você não tem permissão para cadastrar máscaras.');
     }
 
+    const code = input.code.trim().toUpperCase();
+    const reason = input.reason.trim();
+    const fullLabel = input.full_label.trim();
+    if (code.length < 2 || code.length > 30) {
+      throw new DomainError('O código da máscara deve ter entre 2 e 30 caracteres.');
+    }
+    if (reason.length < 3 || reason.length > 200) {
+      throw new DomainError('O motivo resumido deve ter entre 3 e 200 caracteres.');
+    }
+    if (fullLabel.length < 3 || fullLabel.length > 300) {
+      throw new DomainError('O rótulo completo deve ter entre 3 e 300 caracteres.');
+    }
+
     const existing = await this.listMasks();
     const maxOrder = existing.reduce((acc, m) => Math.max(acc, m.sort_order), 0);
 
     const { data, error } = await client
       .from('closing_masks')
       .insert({
-        code: input.code.trim().toUpperCase(),
-        legacy_ref: input.legacy_ref?.trim() || null,
-        reason: input.reason.trim(),
-        full_label: input.full_label.trim(),
+        code,
+        legacy_ref: input.legacy_ref?.trim().slice(0, 40) || null,
+        reason,
+        full_label: fullLabel,
         is_active: input.is_active ?? true,
         sort_order: maxOrder + 1,
       })
@@ -790,6 +824,8 @@ export const supabaseServiceOrdersService: ServiceOrdersRepository = {
     const firstName = input.contact_first_name.trim();
     const lastName = input.contact_last_name.trim();
     const contactName = `${firstName} ${lastName}`.trim();
+    const reportedIssue = input.reported_issue.trim();
+    const solutionDescription = input.solution_description.trim();
 
     if (!isValidSaNumber(saDigits)) {
       throw new DomainError('A SA da Atividade deve ter exatamente 8 dígitos numéricos.');
@@ -797,8 +833,20 @@ export const supabaseServiceOrdersService: ServiceOrdersRepository = {
     if (!isValidGponAccess(gponAccess)) {
       throw new DomainError('Acesso GPON inválido. Use o formato A0003GO3P ou 4-VX9U5P9.');
     }
-    if (firstName.length < 2 || lastName.length < 2) {
-      throw new DomainError('Informe o nome e o sobrenome de quem atendeu.');
+    if (firstName.length < 2 || firstName.length > 80 || lastName.length < 2 || lastName.length > 80) {
+      throw new DomainError('Informe nome e sobrenome válidos de quem atendeu (2 a 80 caracteres).');
+    }
+    if (phoneDigits.length < 10 || phoneDigits.length > 13) {
+      throw new DomainError('Informe um telefone válido com DDD (10 a 13 dígitos).');
+    }
+    if (reportedIssue.length < 5 || reportedIssue.length > 2000) {
+      throw new DomainError('O problema reclamado deve ter entre 5 e 2000 caracteres.');
+    }
+    if (solutionDescription.length < 5 || solutionDescription.length > 2000) {
+      throw new DomainError('A solução aplicada deve ter entre 5 e 2000 caracteres.');
+    }
+    if (input.customer_retained !== 'SIM' && input.customer_retained !== 'NÃO') {
+      throw new DomainError('Informe se fidelizou o cliente (SIM ou NÃO).');
     }
 
     const { data: mask, error: maskError } = await client
@@ -862,14 +910,14 @@ export const supabaseServiceOrdersService: ServiceOrdersRepository = {
       if (!uploaded) {
         throw new DomainError(`A Evidência ${req.slot} é obrigatória.`);
       }
-      const blob = await dataUrlToBlob(uploaded.storage_path);
-      const storagePath = `${actor.id}/${saDigits}/${insertedOrder.id}_slot${req.slot}.jpg`;
+      const { blob, ext } = await dataUrlToBlob(uploaded.storage_path);
+      const storagePath = `${actor.id}/${saDigits}/${insertedOrder.id}_slot${req.slot}.${ext}`;
 
       const { error: uploadError } = await client.storage
         .from(EVIDENCE_BUCKET)
         .upload(storagePath, blob, {
-          contentType: blob.type || 'image/jpeg',
-          upsert: true,
+          contentType: blob.type,
+          upsert: false,
         });
 
       if (uploadError) {
@@ -882,7 +930,7 @@ export const supabaseServiceOrdersService: ServiceOrdersRepository = {
         title: req.title,
         description: req.description,
         storage_path: storagePath,
-        file_name: uploaded.file_name,
+        file_name: sanitizeEvidenceFileName(uploaded.file_name, `evidencia_${req.slot}.${ext}`),
         sort_order: req.slot,
       });
     }

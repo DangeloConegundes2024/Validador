@@ -16,6 +16,7 @@ import { UserProfile } from '../types/domain';
 import { getInitials, getRoleLabel, getRoleShortLabel } from '../utils/formatters';
 import { EvidenceImage } from './EvidenceImage';
 import { OriginStudioBadge, OriginStudioMark, ValidadorMark } from './OriginStudioMark';
+import { PrivacyNoticeModal } from './PrivacyNoticeModal';
 
 export type AuthMode =
   | 'login'
@@ -69,6 +70,7 @@ export function LoginView({
   const [showNewPassword, setShowNewPassword] = useState(false);
 
   const [showQuickAccess, setShowQuickAccess] = useState(true);
+  const [privacyOpen, setPrivacyOpen] = useState(false);
   const [error, setError] = useState<string | null>(initialError);
   const [loading, setLoading] = useState(false);
 
@@ -226,11 +228,20 @@ export function LoginView({
             </div>
           </div>
 
-          <div className="flex items-center justify-between border-t border-[#345578]/70 pt-5">
+          <div className="flex items-center justify-between gap-3 border-t border-[#345578]/70 pt-5">
             <OriginStudioBadge theme="dark" showTagline />
-            {!isSupabaseMode && (
-              <span className="text-xs text-slate-300">Fase 1 · Local</span>
-            )}
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setPrivacyOpen(true)}
+                className="text-xs font-medium text-slate-300 underline-offset-2 hover:text-white hover:underline whitespace-nowrap"
+              >
+                Privacidade e LGPD
+              </button>
+              {!isSupabaseMode && (
+                <span className="text-xs text-slate-300">Fase 1 · Local</span>
+              )}
+            </div>
           </div>
         </div>
       </aside>
@@ -475,7 +486,7 @@ export function LoginView({
                         required
                         value={newPassword}
                         onChange={(e) => setNewPassword(e.target.value)}
-                        placeholder="Mínimo 6 caracteres"
+                        placeholder="Mín. 8 caracteres (Aa + número)"
                         className="h-11 w-full rounded-lg border border-slate-300 bg-white pr-11 pl-10 text-base text-[#0F172A] focus:border-[#2563EB] sm:text-sm"
                       />
                       <button
@@ -607,7 +618,7 @@ export function LoginView({
                         required
                         value={newPassword}
                         onChange={(e) => setNewPassword(e.target.value)}
-                        placeholder="Mínimo 6 caracteres"
+                        placeholder="Mín. 8 caracteres (Aa + número)"
                         className="h-11 w-full rounded-lg border border-slate-300 bg-white pr-11 pl-10 text-base text-[#0F172A] focus:border-[#2563EB] sm:text-sm"
                       />
                       <button
@@ -781,12 +792,20 @@ export function LoginView({
           </div>
           )}
 
-          {/* Mobile Origin Studio Attribution */}
-          <div className="flex justify-center pt-1 lg:hidden">
+          {/* Mobile Origin Studio Attribution & LGPD */}
+          <div className="flex flex-col items-center gap-2 pt-1 lg:hidden">
             <OriginStudioBadge theme="light" />
+            <button
+              type="button"
+              onClick={() => setPrivacyOpen(true)}
+              className="text-xs font-medium text-[#64748B] underline-offset-2 hover:text-[#0F172A] hover:underline"
+            >
+              Privacidade e LGPD
+            </button>
           </div>
         </div>
       </main>
+      <PrivacyNoticeModal open={privacyOpen} onClose={() => setPrivacyOpen(false)} />
     </div>
   );
 }

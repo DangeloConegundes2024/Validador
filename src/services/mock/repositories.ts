@@ -24,6 +24,7 @@ import {
   isValidSaNumber,
   onlyDigits,
   sanitizeGponAccess,
+  validateStrongPassword,
 } from '../../utils/formatters';
 import type {
   AuthRepository,
@@ -157,8 +158,9 @@ export const mockAuthService: AuthRepository = {
     if (!expectedCode || code.trim() !== expectedCode) {
       throw new DomainError('Código de verificação inválido.');
     }
-    if (newPassword.length < 6) {
-      throw new DomainError('A nova senha deve ter pelo menos 6 caracteres.');
+    const passwordError = validateStrongPassword(newPassword);
+    if (passwordError) {
+      throw new DomainError(passwordError);
     }
     const db = readDatabase();
     const index = db.users.findIndex((u) => u.email.toLowerCase() === normalized);

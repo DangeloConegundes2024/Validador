@@ -37,6 +37,49 @@ export function formatPhone(rawDigits: string): string {
   return rawDigits;
 }
 
+export function maskPhone(rawDigits: string): string {
+  const digits = onlyDigits(rawDigits);
+  if (digits.length === 11) {
+    return `(${digits.slice(0, 2)}) •••••-${digits.slice(7)}`;
+  }
+  if (digits.length === 10) {
+    return `(${digits.slice(0, 2)}) ••••-${digits.slice(6)}`;
+  }
+  if (digits.length >= 4) {
+    return `${'•'.repeat(Math.max(4, digits.length - 4))}${digits.slice(-4)}`;
+  }
+  return '••••••••';
+}
+
+export function isValidUuid(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value.trim());
+}
+
+export function validateStrongPassword(password: string): string | null {
+  if (password.length < 8) {
+    return 'A nova senha deve ter pelo menos 8 caracteres.';
+  }
+  if (!/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/\d/.test(password)) {
+    return 'A nova senha deve conter letras maiúsculas, minúsculas e números.';
+  }
+  return null;
+}
+
+export function sanitizeEvidenceFileName(rawName: string, fallback = 'evidencia.jpg'): string {
+  const base = rawName.split(/[\\/]/).pop() ?? fallback;
+  const cleaned = base.replace(/[^\w.\-]/g, '_').replace(/_+/g, '_').slice(0, 80);
+  return cleaned.length > 0 ? cleaned : fallback;
+}
+
+export const ALLOWED_IMAGE_MIME_TYPES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+]);
+
+export const MAX_IMAGE_UPLOAD_BYTES = 10 * 1024 * 1024;
+export const MAX_COMPRESSED_IMAGE_BYTES = 5 * 1024 * 1024;
+
 export function formatDateTime(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
@@ -125,7 +168,8 @@ export async function fileToCompressedDataUrl(
       }
 
       const img = new Image();
-      img.onerror = () => resolve(result);
+      img.onerror = () =>
+        reject(new Error('O arquivo selecionado não é uma imagem válida ou está corrompido.'));
       img.onload = () => {
         const scale = img.width > maxWidth ? maxWidth / img.width : 1;
         const targetWidth = Math.round(img.width * scale);
@@ -135,14 +179,14 @@ export async function fileToCompressedDataUrl(
         canvas.height = targetHeight;
         const ctx = canvas.getContext('2d');
         if (!ctx) {
-          resolve(result);
+          reject(new Error('Não foi possível processar a imagem no navegador.'));
           return;
         }
         ctx.drawImage(img, 0, 0, targetWidth, targetHeight);
         try {
           resolve(canvas.toDataURL('image/jpeg', quality));
         } catch {
-          resolve(result);
+          reject(new Error('Não foi possível validar a imagem selecionada.'));
         }
       };
       img.src = result;

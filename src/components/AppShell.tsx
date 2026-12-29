@@ -12,6 +12,7 @@ import {
 import { UserProfile, getEffectivePermissions } from '../types/domain';
 import { getInitials, getRoleLabel } from '../utils/formatters';
 import { OriginStudioBadge, ValidadorMark } from './OriginStudioMark';
+import { PrivacyNoticeModal } from './PrivacyNoticeModal';
 
 export type AppRoute = 'consultation' | 'submit' | 'users' | 'masks';
 
@@ -85,6 +86,7 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [privacyOpen, setPrivacyOpen] = useState(false);
   const navItems = getNavItemsForUser(currentUser);
 
   const handleSelectNav = (route: AppRoute) => {
@@ -279,11 +281,19 @@ export function AppShell({
 
         <footer className="mt-10 flex flex-col items-center justify-between gap-2 border-t border-slate-200 pt-5 text-center sm:flex-row sm:text-left">
           <OriginStudioBadge theme="light" />
-          <p className="text-xs text-[#64748B]">
-            Validação de reparos concluídos com sucesso
-          </p>
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-[#64748B]">
+            <span>Validação de reparos concluídos com sucesso</span>
+            <button
+              type="button"
+              onClick={() => setPrivacyOpen(true)}
+              className="font-medium text-[#345578] underline-offset-2 hover:text-[#0F172A] hover:underline"
+            >
+              Privacidade e LGPD
+            </button>
+          </div>
         </footer>
       </div>
+      <PrivacyNoticeModal open={privacyOpen} onClose={() => setPrivacyOpen(false)} />
     </div>
   );
 }

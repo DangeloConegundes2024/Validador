@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Check, CheckCircle2, Copy, Maximize2, XCircle } from 'lucide-react';
+import { Check, CheckCircle2, Copy, Eye, EyeOff, Maximize2, XCircle } from 'lucide-react';
 import { EVIDENCE_REQUIREMENTS, ServiceOrder, UserRole } from '../types/domain';
-import { formatDateTime, formatPhone } from '../utils/formatters';
+import { formatDateTime, formatPhone, maskPhone } from '../utils/formatters';
 import { EvidenceImage } from './EvidenceImage';
 import { EvidenceLightbox } from './EvidenceLightbox';
 import { StatusIndicator } from './StatusIndicator';
@@ -33,6 +33,7 @@ export function ServiceOrderCard({
   const [validationError, setValidationError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [copiedPhone, setCopiedPhone] = useState(false);
+  const [showFullPhone, setShowFullPhone] = useState(false);
 
   const handleApprove = async () => {
     setValidationError(null);
@@ -174,12 +175,30 @@ export function ServiceOrderCard({
               <dd className="break-words text-sm font-semibold text-[#0F172A]">
                 {order.contact_name}
               </dd>
-              <dd className="flex items-center gap-1.5 font-mono text-xs text-slate-600 tabular-nums">
-                <span>{formatPhone(order.contact_phone)}</span>
+              <dd className="flex items-center gap-1 font-mono text-xs text-slate-600 tabular-nums">
+                <span>
+                  {showFullPhone
+                    ? formatPhone(order.contact_phone)
+                    : maskPhone(order.contact_phone)}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowFullPhone((prev) => !prev)}
+                  aria-label={showFullPhone ? 'Ocultar telefone de contato' : 'Mostrar telefone completo'}
+                  title={showFullPhone ? 'Ocultar telefone' : 'Mostrar telefone'}
+                  className="inline-flex h-7 w-7 items-center justify-center rounded text-slate-400 hover:bg-slate-100 hover:text-slate-800"
+                >
+                  {showFullPhone ? (
+                    <EyeOff className="h-3.5 w-3.5" />
+                  ) : (
+                    <Eye className="h-3.5 w-3.5" />
+                  )}
+                </button>
                 <button
                   type="button"
                   onClick={handleCopyPhone}
                   aria-label="Copiar telefone de contato"
+                  title="Copiar telefone"
                   className="inline-flex h-7 w-7 items-center justify-center rounded text-slate-400 hover:bg-slate-100 hover:text-slate-800"
                 >
                   {copiedPhone ? (

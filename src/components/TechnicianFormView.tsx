@@ -19,12 +19,15 @@ import {
 } from '../types/domain';
 import { demoSampleAssets } from '../services/repositories';
 import {
+  ALLOWED_IMAGE_MIME_TYPES,
+  MAX_IMAGE_UPLOAD_BYTES,
   fileToCompressedDataUrl,
   formatPhone,
   isValidEmail,
   isValidGponAccess,
   isValidSaNumber,
   onlyDigits,
+  sanitizeEvidenceFileName,
   sanitizeGponAccess,
 } from '../utils/formatters';
 import { EvidenceImage } from './EvidenceImage';
@@ -84,8 +87,12 @@ export function TechnicianFormView({
     event.target.value = '';
     if (!file) return;
 
-    if (!file.type.startsWith('image/')) {
-      setFormError(`A Evidência ${slot} deve ser um arquivo de imagem (JPG, PNG ou WebP).`);
+    if (!ALLOWED_IMAGE_MIME_TYPES.has(file.type)) {
+      setFormError(`A Evidência ${slot} deve ser uma imagem JPG, PNG ou WebP.`);
+      return;
+    }
+    if (file.size > MAX_IMAGE_UPLOAD_BYTES) {
+      setFormError(`A Evidência ${slot} excede o limite máximo de 10 MB.`);
       return;
     }
 
@@ -97,7 +104,7 @@ export function TechnicianFormView({
         ...prev,
         [slot]: {
           storage_path: dataUrl,
-          file_name: file.name,
+          file_name: sanitizeEvidenceFileName(file.name, `evidencia_${slot}.jpg`),
         },
       }));
     } catch (err) {
@@ -634,7 +641,7 @@ export function TechnicianFormView({
                   <label className="flex aspect-[4/3] cursor-pointer flex-col items-center justify-center gap-2 rounded-md border border-dashed border-slate-300 bg-white px-4 text-center transition-colors hover:border-[#2563EB] hover:bg-blue-50/30">
                     <input
                       type="file"
-                      accept="image/*"
+                      accept="image/jpeg,image/png,image/webp"
                       capture="environment"
                       className="sr-only"
                       disabled={isUploading}
