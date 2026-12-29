@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, CheckCircle2, Copy, Eye, EyeOff, Maximize2, XCircle } from 'lucide-react';
+import { Check, CheckCircle2, Copy, Eye, EyeOff, Lock, Maximize2, XCircle } from 'lucide-react';
 import { EVIDENCE_REQUIREMENTS, ServiceOrder, UserRole } from '../types/domain';
 import { formatDateTime, formatPhone, maskPhone } from '../utils/formatters';
 import { EvidenceImage } from './EvidenceImage';
@@ -10,6 +10,7 @@ interface ServiceOrderCardProps {
   order: ServiceOrder;
   viewerRole: UserRole;
   canValidate: boolean;
+  blockReason?: string | null;
   submissionLabel?: string;
   isHistoricalAttempt?: boolean;
   onValidate: (
@@ -23,6 +24,7 @@ export function ServiceOrderCard({
   order,
   viewerRole,
   canValidate,
+  blockReason = null,
   submissionLabel,
   isHistoricalAttempt = false,
   onValidate,
@@ -314,12 +316,53 @@ export function ServiceOrderCard({
         </section>
 
         {/* Validation Action Bar */}
-        {canValidate ? (
+        {order.validation_status !== 'pending' ? (
+          <section className="border-t border-slate-200 pt-5">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <p className="inline-flex items-start gap-2 text-xs text-slate-600">
+                <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
+                <span>
+                  {order.validation_status === 'approved'
+                    ? `Aprovada${order.validated_by_name ? ` por ${order.validated_by_name}` : ''}${order.validated_at ? ` em ${formatDateTime(order.validated_at)}` : ''}. Informação salva apenas para consulta.`
+                    : `Reprovada${order.validated_by_name ? ` por ${order.validated_by_name}` : ''}${order.validated_at ? ` em ${formatDateTime(order.validated_at)}` : ''}. Informação salva apenas para consulta.`}
+                </span>
+              </p>
+              <div className="flex w-full flex-col-reverse gap-2.5 sm:w-auto sm:flex-row sm:items-center">
+                <button
+                  type="button"
+                  disabled
+                  aria-disabled="true"
+                  className={`inline-flex h-11 w-full cursor-not-allowed items-center justify-center gap-2 rounded-lg border px-4 text-sm font-semibold whitespace-nowrap sm:h-10 sm:w-auto ${
+                    order.validation_status === 'rejected'
+                      ? 'border-red-200 bg-red-50/70 text-[#C62828]/75'
+                      : 'border-slate-200 bg-slate-100 text-slate-400'
+                  }`}
+                >
+                  <XCircle className="h-4 w-4" />
+                  {order.validation_status === 'rejected' ? 'Reprovada' : 'Reprovar'}
+                </button>
+                <button
+                  type="button"
+                  disabled
+                  aria-disabled="true"
+                  className={`inline-flex h-11 w-full cursor-not-allowed items-center justify-center gap-2 rounded-lg border px-5 text-sm font-semibold whitespace-nowrap sm:h-10 sm:w-auto ${
+                    order.validation_status === 'approved'
+                      ? 'border-emerald-200 bg-emerald-50/80 text-emerald-800/75'
+                      : 'border-slate-200 bg-slate-100 text-slate-400'
+                  }`}
+                >
+                  <CheckCircle2 className="h-4 w-4" />
+                  {order.validation_status === 'approved' ? 'Aprovada' : 'Aprovar ATV'}
+                </button>
+              </div>
+            </div>
+          </section>
+        ) : canValidate ? (
           <section className="space-y-3 border-t border-slate-200 pt-5">
             {!rejecting ? (
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-xs text-slate-500">
-                  Revise as evidências e a máscara utilizada antes de concluir a validação.
+                  Revise as evidências e a máscara utilizada antes de concluir a validação. Após validar ou reprovar, o registro ficará bloqueado apenas para consulta.
                 </p>
                 <div className="flex w-full flex-col-reverse gap-2.5 sm:w-auto sm:flex-row sm:items-center">
                   <button
@@ -341,9 +384,7 @@ export function ServiceOrderCard({
                     className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-emerald-700 px-5 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 disabled:opacity-50 whitespace-nowrap sm:h-10 sm:w-auto"
                   >
                     <CheckCircle2 className="h-4 w-4" />
-                    {order.validation_status === 'approved'
-                      ? 'Confirmar aprovação'
-                      : 'Aprovar ATV'}
+                    Aprovar ATV
                   </button>
                 </div>
               </div>
@@ -401,9 +442,35 @@ export function ServiceOrderCard({
         ) : (
           viewerRole !== 'technician' && (
             <section className="border-t border-slate-200 pt-4">
-              <p className="text-xs text-slate-500">
-                Modo somente leitura: seu perfil possui visualização de outras equipes, mas a aprovação desta SA está reservada ao responsável ou perfis liberados pelo ADM Senhor.
-              </p>
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <p className="inline-flex items-start gap-2 text-xs text-slate-500">
+                  <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
+                  <span>
+                    {blockReason ||
+                      'Modo somente leitura: seu perfil não possui permissão na hierarquia para validar esta ATV.'}
+                  </span>
+                </p>
+                <div className="flex w-full flex-col-reverse gap-2.5 sm:w-auto sm:flex-row sm:items-center">
+                  <button
+                    type="button"
+                    disabled
+                    aria-disabled="true"
+                    className="inline-flex h-11 w-full cursor-not-allowed items-center justify-center gap-2 rounded-lg border border-slate-200 bg-slate-100 px-4 text-sm font-semibold text-slate-400 whitespace-nowrap sm:h-10 sm:w-auto"
+                  >
+                    <XCircle className="h-4 w-4" />
+                    Reprovar
+                  </button>
+                  <button
+                    type="button"
+                    disabled
+                    aria-disabled="true"
+                    className="inline-flex h-11 w-full cursor-not-allowed items-center justify-center gap-2 rounded-lg border border-slate-200 bg-slate-100 px-5 text-sm font-semibold text-slate-400 whitespace-nowrap sm:h-10 sm:w-auto"
+                  >
+                    <CheckCircle2 className="h-4 w-4" />
+                    Aprovar ATV
+                  </button>
+                </div>
+              </div>
             </section>
           )
         )}

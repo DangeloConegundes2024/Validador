@@ -3,9 +3,11 @@ import { History, Search, X } from 'lucide-react';
 import {
   ServiceOrder,
   UserProfile,
+  UserRole,
   ValidationStatus,
   canUserValidateOrder,
   getEffectivePermissions,
+  getValidationBlockReason,
 } from '../types/domain';
 import { isValidSaNumber, onlyDigits } from '../utils/formatters';
 import { ServiceOrderCard } from './ServiceOrderCard';
@@ -13,6 +15,7 @@ import { ServiceOrderCard } from './ServiceOrderCard';
 interface SaConsultationViewProps {
   currentUser: UserProfile;
   orders: ServiceOrder[];
+  users?: UserProfile[];
   initialSearchSa?: string;
   onValidate: (
     orderId: string,
@@ -27,6 +30,7 @@ type StatusFilter = 'all' | ValidationStatus;
 export function SaConsultationView({
   currentUser,
   orders,
+  users = [],
   initialSearchSa = '',
   onValidate,
   onNavigateToSubmit,
@@ -35,6 +39,15 @@ export function SaConsultationView({
   const [activeSaQuery, setActiveSaQuery] = useState(onlyDigits(initialSearchSa).slice(0, 8));
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [searchError, setSearchError] = useState<string | null>(null);
+
+  const roleByUserId = useMemo(() => {
+    const map = new Map<string, UserRole>();
+    map.set(currentUser.id, currentUser.role);
+    for (const user of users) {
+      map.set(user.id, user.role);
+    }
+    return map;
+  }, [currentUser.id, currentUser.role, users]);
 
   const counts = useMemo(() => {
     return orders.reduce(
@@ -310,12 +323,22 @@ export function SaConsultationView({
         <div className="space-y-5 sm:space-y-6">
           {visibleOrders.map((order) => {
             const meta = attemptLabels.get(order.id);
+            const authorRole = order.technician_role ?? roleByUserId.get(order.technician_id);
+            const orderWithRole = {
+              ...order,
+              technician_role: authorRole,
+            };
+            const canValidate = canUserValidateOrder(currentUser, orderWithRole);
+            const blockReason = canValidate
+              ? null
+              : getValidationBlockReason(currentUser, orderWithRole);
             return (
               <ServiceOrderCard
                 key={order.id}
-                order={order}
+                order={orderWithRole}
                 viewerRole={currentUser.role}
-                canValidate={canUserValidateOrder(currentUser, order)}
+                canValidate={canValidate}
+                blockReason={blockReason}
                 submissionLabel={meta?.label}
                 isHistoricalAttempt={meta?.isHistorical}
                 onValidate={onValidate}

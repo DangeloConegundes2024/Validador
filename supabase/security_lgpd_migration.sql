@@ -151,6 +151,47 @@ create trigger trg_enforce_profile_security
 -- 4. Imutabilidade dos dados submetidos nas ATVs (public.service_orders)
 -- -----------------------------------------------------------------------------
 
+create or replace function public.can_actor_validate_order(
+  order_technician_id uuid,
+  order_supervisor_id uuid
+)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce(
+    (
+      select
+        case
+          when actor.role = 'admin_lord' then true
+          when actor.role = 'coordinator' then
+            author.role in ('supervisor', 'technician')
+            and (
+              public.current_user_has_perm('can_validate_all_orders')
+              or order_supervisor_id = auth.uid()
+            )
+          when actor.role = 'supervisor' then
+            author.role = 'technician'
+            and (
+              public.current_user_has_perm('can_validate_all_orders')
+              or order_supervisor_id = auth.uid()
+            )
+          else false
+        end
+      from public.profiles actor
+      join public.profiles author on author.id = order_technician_id
+      where actor.id = auth.uid()
+        and actor.is_active = true
+    ),
+    false
+  );
+$$;
+
+revoke all on function public.can_actor_validate_order(uuid, uuid) from public, anon;
+grant execute on function public.can_actor_validate_order(uuid, uuid) to authenticated;
+
 create or replace function public.enforce_service_order_immutable_fields()
 returns trigger
 language plpgsql
@@ -162,6 +203,16 @@ declare
 begin
   if auth.uid() is null then
     return new;
+  end if;
+
+  -- Uma vez aprovada ou reprovada, nenhuma alteração posterior é permitida
+  if old.validation_status in ('approved', 'rejected') then
+    raise exception 'Esta ATV já foi validada anteriormente e está disponível apenas para consulta.';
+  end if;
+
+  -- Validação obrigatória por hierarquia
+  if not public.can_actor_validate_order(old.technician_id, old.supervisor_id) then
+    raise exception 'Seu perfil não possui permissão na hierarquia para validar esta ATV.';
   end if;
 
   if new.sa_number is distinct from old.sa_number
@@ -222,6 +273,19 @@ create policy "orders_insert_authorized"
     technician_id = auth.uid()
     and public.current_user_has_perm('can_submit_atv')
     and lower(reporter_email) = lower((select p.email from public.profiles p where p.id = auth.uid()))
+  );
+
+drop policy if exists "orders_update_validate" on public.service_orders;
+create policy "orders_update_validate"
+  on public.service_orders for update
+  to authenticated
+  using (
+    validation_status = 'pending'
+    and public.can_actor_validate_order(technician_id, supervisor_id)
+  )
+  with check (
+    validation_status in ('approved', 'rejected')
+    and public.can_actor_validate_order(technician_id, supervisor_id)
   );
 
 -- -----------------------------------------------------------------------------
@@ -396,3 +460,4 @@ create trigger trg_audit_closing_masks
 -- drop function if exists public.log_security_event();
 -- drop function if exists public.enforce_profile_security();
 -- drop function if exists public.enforce_service_order_immutable_fields();
+-- drop function if exists public.can_actor_validate_order(uuid, uuid);

@@ -369,11 +369,11 @@ export default function App() {
       description:
         currentUser.role === 'admin_lord' || currentPerms.can_view_all_orders
           ? currentPerms.can_validate_all_orders
-            ? 'Visão global de todas as equipes. Consulte e valide qualquer SA de 8 dígitos.'
-            : 'Visão global de consulta habilitada. Você aprova apenas as SAs da sua equipe.'
+            ? 'Visão global de todas as equipes. Consulte e valide ATVs pendentes conforme a hierarquia.'
+            : 'Visão global de consulta habilitada. Você aprova apenas ATVs pendentes da sua equipe conforme a hierarquia.'
           : currentUser.role === 'technician'
             ? 'Consulte o status de validação das ATVs enviadas por você.'
-            : `Equipe restrita (${currentUser.team_name || currentUser.full_name}). Consulte e valide apenas as SAs dos seus técnicos.`,
+            : `Equipe restrita (${currentUser.team_name || currentUser.full_name}). Consulte e valide apenas ATVs pendentes dos seus técnicos.`,
     },
     submit: {
       title: 'Encerramento de ATV',
@@ -421,6 +421,7 @@ export default function App() {
             key={`${currentUser.id}-${consultationSaSeed}`}
             currentUser={currentUser}
             orders={orders}
+            users={users}
             initialSearchSa={consultationSaSeed}
             onValidate={handleValidateOrder}
             onNavigateToSubmit={

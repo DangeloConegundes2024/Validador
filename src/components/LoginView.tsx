@@ -199,10 +199,10 @@ export function LoginView({
           <div className="space-y-3 lg:space-y-4">
             <div className="h-0.5 w-12 rounded-full bg-[#C62828]" aria-hidden="true" />
             <h1 className="text-2xl font-bold leading-tight tracking-tight text-balance sm:text-3xl lg:text-[34px]">
-              Validação de reparos em campo por SA.
+              Validação de Reparos
             </h1>
             <p className="max-w-md text-sm leading-relaxed text-slate-200 lg:text-[15px]">
-              Centralize as três evidências fotográficas em um card único, acompanhe reenvios e garanta a conformidade técnica de cada equipe.
+              Controle de reparos em telecomunicações para Home Connect, garantindo um atendimento padronizado e de excelência para a satisfação de cada cliente.
             </p>
           </div>
         </div>

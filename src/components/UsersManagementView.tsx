@@ -37,7 +37,7 @@ const PERMISSION_ITEMS: {
   {
     key: 'can_validate_all_orders',
     title: 'Aprovar e reprovar ATVs de outras equipes',
-    description: 'Libera validação global (ativa automaticamente a visualização).',
+    description: 'Libera validação em outras equipes (respeitando a hierarquia: ADM Senhor > Coordenador > Supervisor > Técnico).',
   },
   {
     key: 'can_manage_masks',

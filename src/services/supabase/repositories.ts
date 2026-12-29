@@ -16,8 +16,8 @@ import {
   UserProfile,
   UserRole,
   ValidateServiceOrderInput,
-  canUserValidateOrder,
   getEffectivePermissions,
+  getValidationBlockReason,
 } from '../../types/domain';
 import {
   ALLOWED_IMAGE_MIME_TYPES,
@@ -158,14 +158,16 @@ async function signEvidenceUrls(orders: ServiceOrder[]): Promise<ServiceOrder[]>
   }));
 }
 
-interface RawOrderRow extends Omit<ServiceOrder, 'evidences'> {
+interface RawOrderRow extends Omit<ServiceOrder, 'evidences' | 'technician_role'> {
   service_order_evidences?: EvidenceItem[];
+  author?: { role?: UserRole } | { role?: UserRole }[] | null;
 }
 
 function normalizeOrder(row: RawOrderRow): ServiceOrder {
   const evidences = [...(row.service_order_evidences ?? [])].sort(
     (a, b) => a.sort_order - b.sort_order,
   );
+  const rawAuthor = Array.isArray(row.author) ? row.author[0] : row.author;
   return {
     id: row.id,
     sa_number: row.sa_number,
@@ -183,6 +185,7 @@ function normalizeOrder(row: RawOrderRow): ServiceOrder {
     customer_retained: row.customer_retained,
     technician_id: row.technician_id,
     technician_name_snapshot: row.technician_name_snapshot,
+    technician_role: rawAuthor?.role,
     supervisor_id: row.supervisor_id,
     supervisor_name_snapshot: row.supervisor_name_snapshot,
     validation_status: row.validation_status,
@@ -193,6 +196,9 @@ function normalizeOrder(row: RawOrderRow): ServiceOrder {
     evidences,
   };
 }
+
+const ORDER_SELECT_FIELDS =
+  '*, service_order_evidences(*), author:profiles!service_orders_technician_id_fkey(role)';
 
 export const supabaseAuthService: AuthRepository = {
   async getCurrentUser(): Promise<UserProfile | null> {
@@ -773,7 +779,7 @@ export const supabaseServiceOrdersService: ServiceOrdersRepository = {
     const client = requireClient();
     let query = client
       .from('service_orders')
-      .select('*, service_order_evidences(*)')
+      .select(ORDER_SELECT_FIELDS)
       .order('created_at', { ascending: false });
 
     if (options?.sa_number) {
@@ -807,7 +813,7 @@ export const supabaseServiceOrdersService: ServiceOrdersRepository = {
     const client = requireClient();
     const { data, error } = await client
       .from('service_orders')
-      .select('*, service_order_evidences(*)')
+      .select(ORDER_SELECT_FIELDS)
       .eq('sa_number', digits)
       .order('created_at', { ascending: false });
 
@@ -966,6 +972,7 @@ export const supabaseServiceOrdersService: ServiceOrdersRepository = {
 
     const fullOrder = normalizeOrder({
       ...(insertedOrder as RawOrderRow),
+      author: { role: actor.role },
       service_order_evidences: (insertedEvidences ?? []) as EvidenceItem[],
     });
 
@@ -980,17 +987,37 @@ export const supabaseServiceOrdersService: ServiceOrdersRepository = {
     const client = requireClient();
     const { data: target, error: fetchError } = await client
       .from('service_orders')
-      .select('id, supervisor_id')
+      .select('id, supervisor_id, technician_id, validation_status')
       .eq('id', input.order_id)
       .maybeSingle();
 
     if (fetchError || !target) {
       throw new DomainError('Registro de ATV não encontrado.');
     }
-    if (!canUserValidateOrder(actor, { supervisor_id: target.supervisor_id })) {
+
+    if (target.validation_status !== 'pending') {
       throw new DomainError(
-        'Você não tem permissão para validar SAs de outro supervisor.',
+        'Esta ATV já foi validada anteriormente e está disponível apenas para consulta.',
       );
+    }
+
+    let authorRole: UserRole | undefined;
+    if (actor.role !== 'admin_lord') {
+      const { data: authorProfile } = await client
+        .from('profiles')
+        .select('role')
+        .eq('id', target.technician_id)
+        .maybeSingle();
+      authorRole = authorProfile?.role as UserRole | undefined;
+    }
+
+    const blockReason = getValidationBlockReason(actor, {
+      supervisor_id: target.supervisor_id,
+      technician_role: authorRole,
+      validation_status: target.validation_status,
+    });
+    if (blockReason) {
+      throw new DomainError(blockReason);
     }
 
     const rejectionReason =
@@ -1008,11 +1035,29 @@ export const supabaseServiceOrdersService: ServiceOrdersRepository = {
         validated_at: new Date().toISOString(),
       })
       .eq('id', input.order_id)
-      .select('*, service_order_evidences(*)')
-      .single();
+      .eq('validation_status', 'pending')
+      .select(ORDER_SELECT_FIELDS)
+      .maybeSingle();
 
-    if (error || !updated) {
+    if (error) {
+      if (
+        error.message?.toLowerCase().includes('já foi validada') ||
+        error.message?.toLowerCase().includes('hierarquia')
+      ) {
+        throw new DomainError(error.message);
+      }
+      if (error.code === '42501') {
+        throw new DomainError(
+          'Permissão negada pela política de segurança ou esta ATV já foi validada.',
+        );
+      }
       throw new DomainError('Não foi possível registrar a validação da ATV.');
+    }
+
+    if (!updated) {
+      throw new DomainError(
+        'Esta ATV já foi validada anteriormente e está disponível apenas para consulta.',
+      );
     }
 
     const [signed] = await signEvidenceUrls([normalizeOrder(updated as RawOrderRow)]);

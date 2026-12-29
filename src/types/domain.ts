@@ -75,11 +75,73 @@ export function getEffectivePermissions(user: UserProfile): UserPermissions {
   };
 }
 
-export function canUserValidateOrder(user: UserProfile, order: Pick<ServiceOrder, 'supervisor_id'>): boolean {
+export function canRoleValidateTargetRole(
+  actorRole: UserRole,
+  targetRole: UserRole | undefined | null,
+): boolean {
+  if (actorRole === 'admin_lord') return true;
+  if (!targetRole) return false;
+  if (actorRole === 'coordinator') {
+    return targetRole === 'supervisor' || targetRole === 'technician';
+  }
+  if (actorRole === 'supervisor') {
+    return targetRole === 'technician';
+  }
+  return false;
+}
+
+export function canUserValidateOrder(
+  user: UserProfile,
+  order: Pick<ServiceOrder, 'supervisor_id' | 'technician_role' | 'validation_status'>,
+): boolean {
+  if (order.validation_status && order.validation_status !== 'pending') {
+    return false;
+  }
   if (user.role === 'technician') return false;
+  if (user.role === 'admin_lord') return true;
+  if (!canRoleValidateTargetRole(user.role, order.technician_role)) {
+    return false;
+  }
   const perms = getEffectivePermissions(user);
   if (perms.can_validate_all_orders) return true;
   return order.supervisor_id === user.id;
+}
+
+export function getValidationBlockReason(
+  user: UserProfile,
+  order: Pick<ServiceOrder, 'supervisor_id' | 'technician_role' | 'validation_status'>,
+): string | null {
+  if (order.validation_status !== 'pending') {
+    return order.validation_status === 'approved'
+      ? 'ATV já aprovada. Registro salvo apenas para consulta.'
+      : 'ATV já reprovada. Registro salvo apenas para consulta.';
+  }
+  if (user.role === 'technician') {
+    return 'Técnicos não possuem permissão para validar ATVs.';
+  }
+  if (user.role === 'admin_lord') {
+    return null;
+  }
+  if (!order.technician_role) {
+    return 'Não foi possível confirmar o perfil de origem desta ATV para validação por hierarquia.';
+  }
+  if (!canRoleValidateTargetRole(user.role, order.technician_role)) {
+    if (order.technician_role === 'admin_lord') {
+      return 'Hierarquia: apenas ADM Senhor pode validar ATVs enviadas por ADM Senhor.';
+    }
+    if (order.technician_role === 'coordinator') {
+      return 'Hierarquia: apenas ADM Senhor pode validar ATVs enviadas por Coordenador.';
+    }
+    if (order.technician_role === 'supervisor') {
+      return 'Hierarquia: apenas Coordenador ou ADM Senhor pode validar ATVs enviadas por Supervisor.';
+    }
+    return 'Seu perfil não está acima na hierarquia para validar esta ATV.';
+  }
+  const perms = getEffectivePermissions(user);
+  if (!perms.can_validate_all_orders && order.supervisor_id !== user.id) {
+    return 'A validação desta SA está reservada ao responsável pela equipe ou perfis liberados pelo ADM Senhor.';
+  }
+  return null;
 }
 
 export interface UserProfile {
@@ -137,6 +199,7 @@ export interface ServiceOrder {
   customer_retained: CustomerRetained;
   technician_id: string;
   technician_name_snapshot: string;
+  technician_role?: UserRole;
   supervisor_id: string;
   supervisor_name_snapshot: string;
   validation_status: ValidationStatus;

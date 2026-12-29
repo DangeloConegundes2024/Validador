@@ -166,6 +166,47 @@ as $$
   select supervisor_id from public.profiles where id = auth.uid() and is_active = true;
 $$;
 
+create or replace function public.can_actor_validate_order(
+  order_technician_id uuid,
+  order_supervisor_id uuid
+)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce(
+    (
+      select
+        case
+          when actor.role = 'admin_lord' then true
+          when actor.role = 'coordinator' then
+            author.role in ('supervisor', 'technician')
+            and (
+              public.current_user_has_perm('can_validate_all_orders')
+              or order_supervisor_id = auth.uid()
+            )
+          when actor.role = 'supervisor' then
+            author.role = 'technician'
+            and (
+              public.current_user_has_perm('can_validate_all_orders')
+              or order_supervisor_id = auth.uid()
+            )
+          else false
+        end
+      from public.profiles actor
+      join public.profiles author on author.id = order_technician_id
+      where actor.id = auth.uid()
+        and actor.is_active = true
+    ),
+    false
+  );
+$$;
+
+revoke all on function public.can_actor_validate_order(uuid, uuid) from public, anon;
+grant execute on function public.can_actor_validate_order(uuid, uuid) to authenticated;
+
 create or replace function public.admin_update_user_email(
   target_user_id uuid,
   new_email text
@@ -336,18 +377,12 @@ create policy "orders_update_validate"
   on public.service_orders for update
   to authenticated
   using (
-    public.current_user_has_perm('can_validate_all_orders')
-    or (
-      public.current_user_role() in ('supervisor', 'coordinator')
-      and supervisor_id = auth.uid()
-    )
+    validation_status = 'pending'
+    and public.can_actor_validate_order(technician_id, supervisor_id)
   )
   with check (
-    public.current_user_has_perm('can_validate_all_orders')
-    or (
-      public.current_user_role() in ('supervisor', 'coordinator')
-      and supervisor_id = auth.uid()
-    )
+    validation_status in ('approved', 'rejected')
+    and public.can_actor_validate_order(technician_id, supervisor_id)
   );
 
 -- SERVICE ORDER EVIDENCES

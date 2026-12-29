@@ -15,8 +15,8 @@ import {
   UserProfile,
   UserRole,
   ValidateServiceOrderInput,
-  canUserValidateOrder,
   getEffectivePermissions,
+  getValidationBlockReason,
 } from '../../types/domain';
 import {
   isValidEmail,
@@ -633,9 +633,10 @@ export const mockServiceOrdersService: ServiceOrdersRepository = {
       scoped = scoped.filter((order) => order.validation_status === options.status);
     }
 
-    return [...scoped].sort(
-      (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
-    );
+    const roleMap = new Map(db.users.map((u) => [u.id, u.role]));
+    return [...scoped]
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+      .map((order) => ({ ...order, technician_role: roleMap.get(order.technician_id) }));
   },
 
   async findBySaNumber(actor: UserProfile, saNumber: string): Promise<ServiceOrder[]> {
@@ -655,9 +656,10 @@ export const mockServiceOrdersService: ServiceOrdersRepository = {
       scoped = scoped.filter((order) => order.supervisor_id === current.id);
     }
 
-    return scoped.sort(
-      (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
-    );
+    const roleMap = new Map(db.users.map((u) => [u.id, u.role]));
+    return scoped
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+      .map((order) => ({ ...order, technician_role: roleMap.get(order.technician_id) }));
   },
 
   async createOrder(actor: UserProfile, input: CreateServiceOrderInput): Promise<ServiceOrder> {
@@ -751,6 +753,7 @@ export const mockServiceOrdersService: ServiceOrdersRepository = {
       customer_retained: input.customer_retained,
       technician_id: current.id,
       technician_name_snapshot: current.full_name,
+      technician_role: current.role,
       supervisor_id: supervisor?.id ?? current.id,
       supervisor_name_snapshot: supervisor?.full_name ?? current.full_name,
       validation_status: 'pending',
@@ -795,10 +798,20 @@ export const mockServiceOrdersService: ServiceOrdersRepository = {
     }
 
     const order = db.service_orders[index];
-    if (!canUserValidateOrder(current, order)) {
+    if (order.validation_status !== 'pending') {
       throw new DomainError(
-        'Você não tem permissão para aprovar ou reprovar SAs de outro supervisor.',
+        'Esta ATV já foi validada anteriormente e está disponível apenas para consulta.',
       );
+    }
+
+    const author = db.users.find((u) => u.id === order.technician_id);
+    const blockReason = getValidationBlockReason(current, {
+      supervisor_id: order.supervisor_id,
+      technician_role: author?.role,
+      validation_status: order.validation_status,
+    });
+    if (blockReason) {
+      throw new DomainError(blockReason);
     }
 
     if (input.status === 'rejected') {
@@ -817,6 +830,6 @@ export const mockServiceOrdersService: ServiceOrdersRepository = {
 
     db.service_orders[index] = order;
     writeDatabase(db);
-    return order;
+    return { ...order, technician_role: author?.role };
   },
 };
