@@ -94,7 +94,7 @@ function maskEmail(email: string): string {
   return `${visible}${'•'.repeat(Math.max(2, local.length - visible.length))}@${domain}`;
 }
 
-async function dataUrlToBlob(dataUrl: string): Promise<{ blob: Blob; ext: string }> {
+function dataUrlToBlob(dataUrl: string): { blob: Blob; ext: string } {
   const match = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
   if (!match) {
     throw new DomainError('Formato de imagem inválido. Envie apenas JPG, PNG ou WebP.');
@@ -103,8 +103,18 @@ async function dataUrlToBlob(dataUrl: string): Promise<{ blob: Blob; ext: string
   if (!ALLOWED_IMAGE_MIME_TYPES.has(mime)) {
     throw new DomainError('Tipo de imagem não permitido. Envie apenas JPG, PNG ou WebP.');
   }
-  const response = await fetch(dataUrl);
-  const blob = await response.blob();
+  const base64 = match[2];
+  let binary: string;
+  try {
+    binary = atob(base64);
+  } catch {
+    throw new DomainError('Não foi possível decodificar uma das imagens enviadas.');
+  }
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  const blob = new Blob([bytes], { type: mime });
   if (blob.size === 0 || blob.size > MAX_COMPRESSED_IMAGE_BYTES) {
     throw new DomainError('A imagem processada excede o limite de segurança de 5 MB.');
   }
@@ -874,6 +884,21 @@ export const supabaseServiceOrdersService: ServiceOrdersRepository = {
       }
     }
 
+    // Prepara e valida todas as 5 imagens em memória ANTES de criar o registro da ATV
+    const preparedEvidences = EVIDENCE_REQUIREMENTS.map((req) => {
+      const uploaded = input.evidences.find((e) => e.slot === req.slot);
+      if (!uploaded) {
+        throw new DomainError(`A Evidência ${req.slot} é obrigatória.`);
+      }
+      const { blob, ext } = dataUrlToBlob(uploaded.storage_path);
+      return {
+        req,
+        blob,
+        ext,
+        fileName: sanitizeEvidenceFileName(uploaded.file_name, `evidencia_${req.slot}.${ext}`),
+      };
+    });
+
     const { data: insertedOrder, error: orderError } = await client
       .from('service_orders')
       .insert({
@@ -884,8 +909,8 @@ export const supabaseServiceOrdersService: ServiceOrdersRepository = {
         contact_last_name: lastName,
         contact_name: contactName,
         contact_phone: phoneDigits,
-        reported_issue: input.reported_issue.trim(),
-        solution_description: input.solution_description.trim(),
+        reported_issue: reportedIssue,
+        solution_description: solutionDescription,
         closing_mask_id: mask.id,
         mask_code_snapshot: mask.code,
         mask_label_snapshot: mask.full_label,
@@ -905,33 +930,28 @@ export const supabaseServiceOrdersService: ServiceOrdersRepository = {
 
     // Upload das 5 fotos para o bucket privado "atv-photos"
     const evidenceRows = [];
-    for (const req of EVIDENCE_REQUIREMENTS) {
-      const uploaded = input.evidences.find((e) => e.slot === req.slot);
-      if (!uploaded) {
-        throw new DomainError(`A Evidência ${req.slot} é obrigatória.`);
-      }
-      const { blob, ext } = await dataUrlToBlob(uploaded.storage_path);
-      const storagePath = `${actor.id}/${saDigits}/${insertedOrder.id}_slot${req.slot}.${ext}`;
+    for (const item of preparedEvidences) {
+      const storagePath = `${actor.id}/${saDigits}/${insertedOrder.id}_slot${item.req.slot}.${item.ext}`;
 
       const { error: uploadError } = await client.storage
         .from(EVIDENCE_BUCKET)
-        .upload(storagePath, blob, {
-          contentType: blob.type,
+        .upload(storagePath, item.blob, {
+          contentType: item.blob.type,
           upsert: false,
         });
 
       if (uploadError) {
-        throw new DomainError(`Falha ao enviar a Evidência ${req.slot} para o Storage.`);
+        throw new DomainError(`Falha ao enviar a Evidência ${item.req.slot} para o Storage.`);
       }
 
       evidenceRows.push({
         service_order_id: insertedOrder.id,
-        slot: req.slot,
-        title: req.title,
-        description: req.description,
+        slot: item.req.slot,
+        title: item.req.title,
+        description: item.req.description,
         storage_path: storagePath,
-        file_name: sanitizeEvidenceFileName(uploaded.file_name, `evidencia_${req.slot}.${ext}`),
-        sort_order: req.slot,
+        file_name: item.fileName,
+        sort_order: item.req.slot,
       });
     }
 

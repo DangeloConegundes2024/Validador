@@ -638,32 +638,43 @@ export function TechnicianFormView({
                     </div>
                   </div>
                 ) : (
-                  <label className="flex aspect-[4/3] cursor-pointer flex-col items-center justify-center gap-2 rounded-md border border-dashed border-slate-300 bg-white px-4 text-center transition-colors hover:border-[#2563EB] hover:bg-blue-50/30">
-                    <input
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp"
-                      capture="environment"
-                      className="sr-only"
-                      disabled={isUploading}
-                      onChange={(e) => handleFileSelected(req.slot, e)}
-                    />
+                  <div className="flex aspect-[4/3] flex-col items-center justify-center gap-3 rounded-md border border-dashed border-slate-300 bg-white px-3 text-center">
                     {isUploading ? (
                       <span className="text-xs font-medium text-[#2563EB]">
                         Processando imagem...
                       </span>
                     ) : (
                       <>
-                        <div className="flex items-center gap-2 text-slate-400">
-                          <Camera className="h-5 w-5" />
-                          <Upload className="h-4 w-4" />
+                        <div className="flex w-full max-w-[230px] items-center justify-center gap-2">
+                          <label className="inline-flex h-10 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-[#0F172A] transition-colors hover:border-[#2563EB] hover:bg-blue-50/40 whitespace-nowrap">
+                            <input
+                              type="file"
+                              accept="image/jpeg,image/png,image/webp"
+                              capture="environment"
+                              className="sr-only"
+                              disabled={isUploading}
+                              onChange={(e) => handleFileSelected(req.slot, e)}
+                            />
+                            <Camera className="h-4 w-4 text-[#2563EB]" />
+                            <span>Câmera</span>
+                          </label>
+
+                          <label className="inline-flex h-10 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-[#0F172A] transition-colors hover:border-[#2563EB] hover:bg-blue-50/40 whitespace-nowrap">
+                            <input
+                              type="file"
+                              accept="image/jpeg,image/png,image/webp"
+                              className="sr-only"
+                              disabled={isUploading}
+                              onChange={(e) => handleFileSelected(req.slot, e)}
+                            />
+                            <Upload className="h-4 w-4 text-[#345578]" />
+                            <span>Galeria</span>
+                          </label>
                         </div>
-                        <span className="text-xs font-semibold text-slate-700">
-                          Tirar foto ou anexar
-                        </span>
                         <span className="text-[11px] text-slate-400">JPG, PNG ou WebP</span>
                       </>
                     )}
-                  </label>
+                  </div>
                 )}
               </div>
             );
