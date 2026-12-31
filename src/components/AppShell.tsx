@@ -13,6 +13,7 @@ import { UserProfile, getEffectivePermissions } from '../types/domain';
 import { getInitials, getRoleLabel } from '../utils/formatters';
 import { OriginStudioBadge, ValidadorMark } from './OriginStudioMark';
 import { PrivacyNoticeModal } from './PrivacyNoticeModal';
+import { PWAInstallButton } from './PWAInstallButton';
 
 export type AppRoute = 'consultation' | 'submit' | 'users' | 'masks';
 
@@ -146,6 +147,7 @@ export function AppShell({
 
       {/* Profile Switcher & Account Footer */}
       <div className="space-y-4 border-t border-[#345578]/70 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <PWAInstallButton variant="sidebar" />
         {!isSupabaseMode && quickUsers.length > 0 && (
         <div className="space-y-1.5">
           <label
@@ -257,9 +259,12 @@ export function AppShell({
           </span>
         </div>
 
-        <span className="max-w-[92px] truncate text-right text-[11px] font-semibold text-[#345578] shrink-0">
-          {getRoleLabel(currentUser.role)}
-        </span>
+        <div className="flex items-center gap-2 shrink-0">
+          <PWAInstallButton variant="icon" />
+          <span className="max-w-[92px] truncate text-right text-[11px] font-semibold text-[#345578]">
+            {getRoleLabel(currentUser.role)}
+          </span>
+        </div>
       </header>
 
       {/* Main Content */}

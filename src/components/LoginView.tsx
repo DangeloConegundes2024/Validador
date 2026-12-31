@@ -17,6 +17,7 @@ import { getInitials, getRoleLabel, getRoleShortLabel } from '../utils/formatter
 import { EvidenceImage } from './EvidenceImage';
 import { OriginStudioBadge, OriginStudioMark, ValidadorMark } from './OriginStudioMark';
 import { PrivacyNoticeModal } from './PrivacyNoticeModal';
+import { PWAInstallButton } from './PWAInstallButton';
 
 export type AuthMode =
   | 'login'
@@ -709,6 +710,8 @@ export function LoginView({
               </div>
             )}
           </div>
+
+          <PWAInstallButton variant="light" />
 
           {/* Quick Demo Access Drawer */}
           {!isSupabaseMode && quickUsers.length > 0 && (

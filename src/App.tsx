@@ -6,6 +6,7 @@ import { SaConsultationView } from './components/SaConsultationView';
 import { TechnicianFormView } from './components/TechnicianFormView';
 import { Toast, ToastMessage } from './components/Toast';
 import { UsersManagementView } from './components/UsersManagementView';
+import { OfflineIndicator } from './components/OfflineIndicator';
 import {
   authService,
   isUsingSupabase,
@@ -353,6 +354,7 @@ export default function App() {
           onResetDemoData={() => setConfirmResetOpen(true)}
         />
         {resetModal}
+        <OfflineIndicator />
         <Toast toast={toast} onDismiss={() => setToast(null)} />
       </>
     );
@@ -468,6 +470,7 @@ export default function App() {
       </AppShell>
 
       {resetModal}
+      <OfflineIndicator />
       <Toast toast={toast} onDismiss={() => setToast(null)} />
     </>
   );
